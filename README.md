@@ -1,5 +1,12 @@
 # ymfm
 
+> **This is an unofficial fork of [ymfm](https://github.com/aaronsgiles/ymfm).**
+> It follows the upstream `main` branch and adds fixes where ymfm differs from the real chips.
+> Each fix is also offered upstream as a pull request.
+> Please report problems with ymfm itself [upstream](https://github.com/aaronsgiles/ymfm/issues).
+>
+> Differences from upstream: none yet.
+
 <div style='text-align:center;margin:auto'>
 <img src='https://aarongiles.com/img/icon-ymfm.png' width='128px'>
 </div>
