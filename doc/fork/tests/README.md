@@ -1,0 +1,99 @@
+# doc/fork/tests — 比較の道具
+
+ymfm と参照実装（模型）に同じ書き込み列を入れて、振る舞いを並べる道具。このフォークだけのもので、
+上流へ出す枝には載せない（ルートの `CLAUDE.md` §3）。道具のライセンスは `doc/fork/LICENSE`（MIT）。
+読者は開発者と AI。
+
+参照実装（GPL・LGPL）はこのリポジトリに入れず、外のクローンから組む（`CLAUDE.md` §5）。
+版は `doc/fork/README.md` の「参照実装と資料」。
+
+## 組み方
+
+```sh
+python doc/fork/tests/build.py --list
+python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力先>] [--ref <名前>=<クローン>]
+```
+
+- `--ymfm` を省くと、このリポジトリの `src/` で組む。別の版の ymfm（上流の `81aec25` のクローンなど）の `src/` を渡すと、
+  同じ道具で版どうしを比べられる
+- 参照実装の場所は `--ref` か環境変数で渡す。名前は `NUKED_OPN2_DIR`（nukeykt/Nuked-OPN2）、`NUKED_OPM_DIR`
+  （nukeykt/Nuked-OPM）、`NUKED_OPL2_DIR`（nukeykt/Nuked-OPL2-Lite）
+- 出力先を省くと `<一時ディレクトリ>/ymfm-fork-tests/<道具>`。最後の行に実行ファイルのパスが出る
+- Windows では vswhere で MSVC を探す（`VCVARS64` に vcvars64.bat を渡しても、開発者用のプロンプトから走らせてもよい）。
+  ほかでは `c++` と `cc`
+- C++ の翻訳単位には `common/nodialog.h` を強制で読み込み、`NDEBUG` を定義する。ymfm の `assert` やクラッシュで
+  ダイアログが出て止まらないように、報告を標準エラーに回す
+
+## 道具
+
+| 道具 | 見ること | 使った評価（`upstream-review.md`） |
+|---|---|---|
+| `opn2_port_cmp` | YM2612 に、アドレスとデータのポートの組を乱数で変えた書き込み列を入れ、ymfm と Nuked-OPN2 のレジスタの状態を比べる。引数は `<mode> <seeds> <ops>`（mode の意味はソースの冒頭） | #82 |
+| `ssgeg_eg_cmp` | YM2612 の 4 オペレータの EG の状態・減衰量・反転を、ymfm と Nuked-OPN2 で 1 サンプルずつ並べる。入力は書き込みの列 | #9、#49、#50 |
+| `opm_timer_cmp` | YM2151 のタイマーの周期と初回、`$14` の書き込みから IRQ とフラグが落ちるまで、ビジー。ymfm と Nuked-OPM | #52 |
+| `opl_timer_cmp` | OPL のタイマー 1 と、AdLib の検出の列。ymfm（ym3812・ymf262）と Nuked-OPL2-Lite | #73 |
+| `y8950_probe` | #76・#77 の手順（`$0F` の読み出し、`$08` の bit0・bit1 で読まれる番地とアクセス種別）と、EOS の解除 | #40、#76、#77 |
+| `ym2608_eos` | YM2608 の ADPCM-B の 1 ブロックを再生し、EOS の時刻、外部の読み出し、出力に使われたニブルの数を数える | #40 |
+| `rsopna_shim` | hyano/opna-analyze の装置の側（`basic/rsopna.bas`）の代わりに ymfm の ym2608 を動かす | #40 |
+
+`ssgeg/` の補助（Python）：
+
+| ファイル | 役割 |
+|---|---|
+| `vgm2writes.py` | vgm の YM2612 の書き込みを `ssgeg_eg_cmp` の入力に直す |
+| `gen9.py`・`gen50.py` | #9・#50 の合成の書き込み列を作る |
+| `events.py` | `ssgeg_eg_cmp` の記録から、オペレータごとのキーオンと、アタックが 0x200 のどちら側から始まったかを数える |
+| `sweep9.py` | #9 の合成の列で、キーオフからキーオンまでの間隔と開始のずれを掃引する |
+| `sweep_events.py` | 1 本の書き込み列を開始のずれを変えて走らせ、`events.py` の要約を並べる（#49） |
+| `inv50.py` | #50 の記録で、書き換えの前後に反転が食い違うサンプルの割合を出す |
+
+`adpcmb/` の補助（Python）：
+
+| ファイル | 役割 |
+|---|---|
+| `run_hyano.py` | hyano の試験を、シリアルの代わりに `rsopna_shim` へ繋いで走らせる（hyano の `RsOPNA.py` と試験は変えない） |
+| `run_all_hyano.py` | `test/mem_rw*.py` を全部走らせ、`log/` の実機の記録と比べる。`rsopna_shim` を版ごとに組んで並べられる |
+| `classify_diff.py` | 2 つの記録を語ごとに比べ、ステータスの bit6 だけの違いを分けて数える |
+
+ほか：
+
+| ファイル | 役割 |
+|---|---|
+| `gcc_warnings.sh` | ymfm の翻訳単位を 1 つずつ（ホストのコード無しで）`-Wall` で組み、範囲外の警告と C++17 の拡張の警告を並べる。`CXX` で GCC・Clang を選ぶ（#60、#72） |
+
+## 移したときに確かめたこと
+
+2026-12-01、評価のときの道具をここへ移したときに、評価と同じ結果が出ることを見た（**確認済み**：Visual Studio 18 の MSVC で
+`build.py` を使い、このリポジトリの `src/`（main、上流の PR #40・#82 を取り込み済み）と上流の `81aec25` の 2 通りで組んだ）。
+
+| 道具 | `81aec25` | main |
+|---|---|---|
+| `opn2_port_cmp 2 200 300` | 200/200 が不一致（3630 欄） | 0/200 |
+| `opm_timer_cmp`・`opl_timer_cmp` | 評価の出力とバイト単位で同じ | 同じ（タイマーは取り込んだ PR に関わらない） |
+| `y8950_probe` | 評価の 81aec25 の出力と同じ | 評価の「81aec25 + PR #40」の出力と同じ |
+| `ym2608_eos 0 0 512 11` | 使われたニブル 63 | 61 |
+| `vgm2writes.py`（#49 の vgm） | 評価の書き込みの列と同じ（997 件） | — |
+| `sweep_events.py`（#49、開始のずれ 6 通り） | S3 の保持のうち Nuked-OPN2 が 0x204 になる回が 24・24・26・27・28・29、ymfm は 0 | — |
+| `sweep9.py`（間隔 10〜16、ずれ 0・24・48） | 126 回中 33 回が食い違う | — |
+| `run_all_hyano.py` | 21 本中 0 本が実機の記録と一致 | 13 本 |
+| `gcc_warnings.sh`（GCC 15.2、WSL） | `ymfm_fm.ipp:1525` に -Warray-bounds（OPL・OPQ） | 同じ。ほかに `ymfm_adpcm.cpp:688` に -Wsign-compare が 1 件（PR #40 から） |
+
+## 使い方の例
+
+```sh
+# YM2612 のポートの組。このリポジトリと上流の 81aec25 で比べる
+python doc/fork/tests/build.py opn2_port_cmp --ref NUKED_OPN2_DIR=<Nuked-OPN2> --out <a>
+python doc/fork/tests/build.py opn2_port_cmp --ref NUKED_OPN2_DIR=<Nuked-OPN2> --ymfm <81aec25 の src> --out <b>
+<a>/opn2_port_cmp 2 200 300
+<b>/opn2_port_cmp 2 200 300
+
+# #49：vgm を書き込みの列に直し、開始のずれを 6 通り
+python doc/fork/tests/ssgeg/vgm2writes.py <bug.vgm> w49.txt
+python doc/fork/tests/ssgeg/sweep_events.py <ssgeg_eg_cmp> w49.txt 32 2 0 8 16 24 48 72
+
+# #9：合成の列で間隔 10〜16 サンプル、開始のずれ 0・24・48 周期
+python doc/fork/tests/ssgeg/sweep9.py <ssgeg_eg_cmp> 0x0c 24 11 118 10 16 6 4000 32 0,24,48
+
+# hyano の試験（hyano/opna-analyze のクローンが要る）
+python doc/fork/tests/adpcmb/run_all_hyano.py <opna-analyze> <出力先> fork=<rsopna_shim> upstream=<81aec25 で組んだ rsopna_shim>
+```
