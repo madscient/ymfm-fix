@@ -22,7 +22,7 @@
 | `README.md` | 上流の表紙。ymfm を組み込む開発者向けの説明（対応チップ、使い方、精度の方針） | 冒頭に、フォークである旨と上流との違いを足した。それ以外は上流のまま |
 | `GeneralInfo.md` | FM 音源の系統と仕組みの一般的な解説 | 情報リソース。触らない |
 | `LICENSE` | BSD-3-Clause | 触らない |
-| `examples/` | 使用例（`buildall`、`vgmrender`） | 触らない |
+| `examples/` | 使用例（`buildall`、`vgmrender`）。`adpcmtest` は取り込んだ上流の PR #40 のもので、hyano/opna-analyze の実機の試験を ymfm で走らせる | 触らない |
 
 ## 上流との関係
 
@@ -67,7 +67,18 @@ git merge upstream/main
 | 直しの枝 | `upstream/main` | 直し 1 件（上流の issue 1 件）ぶんのコードだけ。上流への PR はこの枝から出す。`main` にはマージで入れる |
 | 上流の PR を取り込むとき | — | PR の head のコミットを `main` にマージで入れる |
 
-直しの枝の名前の付け方は未決（`plan.md` §4.1）。PR を出すと上流から見える。
+直しの枝の名前は `fix/<チップ>-<主題>`（例 `fix/opz-fine`）。PR を出すと上流から見える。
+
+上流の PR の head は `git fetch upstream refs/pull/<番号>/head:refs/remotes/upstream-pr/<番号>` で取る。
+
+`main` に取り込んだ上流の PR（2026-11-30）：
+
+| PR | head | 評価 |
+|---|---|---|
+| [#40](https://github.com/aaronsgiles/ymfm/pull/40) ADPCM-B の改修 | `37d0112` | `upstream-review.md` の #40 |
+| [#82](https://github.com/aaronsgiles/ymfm/pull/82) YM2612 のデータポートとバンク | `791a191` | `upstream-review.md` の #82 |
+
+上流がこれらを取り込んだら、ルートの `README.md` の冒頭の「Differences from upstream」から外す。
 
 上流の PR の head をマージで入れておくと、上流がその PR をマージコミットで取り込んだときは同じコミットなので
 追従で重ならない。squash やリベースで取り込まれたときは、別のコミットとして重なる。
