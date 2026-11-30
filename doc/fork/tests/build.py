@@ -7,7 +7,7 @@ usage: python build.py <tool> [--ymfm DIR] [--out DIR] [--ref NAME=DIR ...]
         checkout to run the same tool against another version of ymfm.
 --out   output directory (default: <temp>/ymfm-fork-tests/<tool>)
 --ref   location of a reference implementation clone; the same names are also read
-        from the environment (NUKED_OPN2_DIR, NUKED_OPM_DIR, NUKED_OPL2_DIR, ...)
+        from the environment (NUKED_OPN2_DIR, NUKED_OPM_DIR, NUKED_OPL2_DIR, YM2414_LLE_DIR)
 
 The reference implementations are licensed under the GPL or the LGPL and are not part
 of this repository; they are compiled from the given clone. Every C++ translation unit
@@ -40,6 +40,7 @@ TOOLS = {
     "y8950_probe": (["adpcmb/y8950_probe.cpp"], OPL, {}),
     "ym2608_eos": (["adpcmb/ym2608_eos.cpp"], OPN, {}),
     "rsopna_shim": (["adpcmb/rsopna_shim.cpp"], OPN, {}),
+    "opz_pg_cmp": (["opz/pg_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
 }
 
 

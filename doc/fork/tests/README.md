@@ -17,7 +17,7 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 - `--ymfm` を省くと、このリポジトリの `src/` で組む。別の版の ymfm（上流の `81aec25` のクローンなど）の `src/` を渡すと、
   同じ道具で版どうしを比べられる
 - 参照実装の場所は `--ref` か環境変数で渡す。名前は `NUKED_OPN2_DIR`（nukeykt/Nuked-OPN2）、`NUKED_OPM_DIR`
-  （nukeykt/Nuked-OPM）、`NUKED_OPL2_DIR`（nukeykt/Nuked-OPL2-Lite）
+  （nukeykt/Nuked-OPM）、`NUKED_OPL2_DIR`（nukeykt/Nuked-OPL2-Lite）、`YM2414_LLE_DIR`（nukeykt/YM2414-LLE）
 - 出力先を省くと `<一時ディレクトリ>/ymfm-fork-tests/<道具>`。最後の行に実行ファイルのパスが出る
 - Windows では vswhere で MSVC を探す（`VCVARS64` に vcvars64.bat を渡しても、開発者用のプロンプトから走らせてもよい）。
   ほかでは `c++` と `cc`
@@ -35,6 +35,7 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 | `y8950_probe` | #76・#77 の手順（`$0F` の読み出し、`$08` の bit0・bit1 で読まれる番地とアクセス種別）と、EOS の解除 | #40、#76、#77 |
 | `ym2608_eos` | YM2608 の ADPCM-B の 1 ブロックを再生し、EOS の時刻、外部の読み出し、出力に使われたニブルの数を数える | #40 |
 | `rsopna_shim` | hyano/opna-analyze の装置の側（`basic/rsopna.bas`）の代わりに ymfm の ym2608 を動かす | #40 |
+| `opz_pg_cmp` | YM2414 の 32 オペレータを同じ設定にして、YM2414-LLE の位相の増分（`pg_add`）と ymfm の位相の増分を整数で比べる。倍率のモード（KC・KF・MUL・FINE）と固定周波数のモード（FXR・FXF・FINE）を一通り。引数は `[ratio\|fixed\|all] [上位 N 件]`。1 回に約 2 分 | #81（`plan.md` §1.2 の A） |
 
 `ssgeg/` の補助（Python）：
 
