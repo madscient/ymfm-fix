@@ -40,6 +40,10 @@ git diff --name-only upstream/main..<枝> | grep -E '^(CLAUDE\.md|doc/)' && echo
 - 実チップの試験に使った機材の製品名を書かない。「実チップの試験環境」とだけ書く
 - 外の相手の設計に賛否を返す案を作ったら、こちらの意図を伝える文があるかを見る。無ければ、意図を伝えて相手の意見を聞く案にする
 
+**コミットの文面に、上流の issue・PR の `#番号` と URL を書かない。** フォークは公開なので、push すると上流のその
+issue・PR に参照の記録が付く。上流の番号は、上流への PR の本文にだけ書く。コミットの文面では `#` を付けずに書く
+（「pull request 40」）。`.git/hooks/commit-msg` がこれを止める（入れ方は `doc/fork/README.md` の「クローンを作ったら」）。
+
 gh：remote は `origin`（このフォーク）と `upstream`（上流）。**上流を見るときは必ず `-R aaronsgiles/ymfm` を付ける。**
 gh の既定のリポジトリと `upstream` の push の塞ぎはマシンごとの設定で、リポジトリには入らない。
 `gh repo set-default --view` で見る。手順は `doc/fork/README.md` の「クローンを作ったら」。

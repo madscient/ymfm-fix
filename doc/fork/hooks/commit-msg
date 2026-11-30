@@ -1,0 +1,14 @@
+#!/bin/sh
+# Reject commit messages that refer to an upstream issue or pull request.
+# This repository is a public fork: a pushed commit whose message mentions #N or
+# an upstream URL leaves a "referenced" entry on that upstream issue or pull
+# request. Refer to upstream items only in a pull request body, and write the
+# number without # in commit messages ("pull request 40").
+# Install: cp doc/fork/hooks/commit-msg .git/hooks/commit-msg
+msg=$(grep -v '^#' "$1")
+if printf '%s\n' "$msg" | grep -Eq '(^|[^&A-Za-z0-9])#[0-9]+|github\.com/aaronsgiles/ymfm|aaronsgiles/ymfm#'; then
+  echo "commit-msg: the message refers to an upstream issue or pull request (#N or an upstream URL)." >&2
+  echo "Pushed to the fork, that leaves a reference on the upstream item. Write the number without # (for example 'pull request 40')." >&2
+  exit 1
+fi
+exit 0

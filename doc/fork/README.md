@@ -14,7 +14,8 @@
 | `doc/fork/upstream-review.md` | 上流のオープンな issue と PR の評価 | 開発者・AI |
 | `doc/fork/tests/` | 比較の道具（ymfm と参照実装を同じ書き込み列で並べる）。組み方と一覧は `doc/fork/tests/README.md` | 開発者・AI |
 | `doc/fork/LICENSE` | `doc/fork/tests/` の道具のライセンス（MIT）。文書は対象外 | 開発者 |
-| `doc/fork/.gitattributes` | `.sh` を LF に固定する（Windows の作業ツリーから WSL の `sh` で走らせるため） | 開発者 |
+| `doc/fork/.gitattributes` | `.sh` と `hooks/` を LF に固定する（Windows の作業ツリーから `sh` で走らせるため） | 開発者 |
+| `doc/fork/hooks/commit-msg` | コミットの文面の上流の issue・PR の番号と URL を止めるフック。`.git/hooks/` に写して使う | 開発者・AI |
 
 ## 上流から来た文書
 
@@ -40,13 +41,14 @@
 
 ### クローンを作ったら
 
-次の 3 つはマシンごとの設定で、リポジトリには入らない。
+次はクローンごとの設定で、リポジトリには入らない。
 
 ```sh
 git remote add upstream https://github.com/aaronsgiles/ymfm.git
 git config remote.upstream.tagOpt --no-tags
 git remote set-url --push upstream DISABLED   # 上流へ誤って push しない
 gh repo set-default madscient/ymfm-fix        # remote が 2 つあると、gh は既定を聞くか上流を選ぶ
+cp doc/fork/hooks/commit-msg .git/hooks/commit-msg   # コミットの文面の上流の番号を止める（CLAUDE.md §3）
 ```
 
 ### 追従はマージで行う
@@ -68,7 +70,7 @@ git merge upstream/main
 |---|---|---|
 | `main` | — | 上流 + 我々の直し + `CLAUDE.md`・`doc/fork/`・`README.md` の冒頭 |
 | 直しの枝 | `upstream/main` | 直し 1 件（上流の issue 1 件）ぶんのコードだけ。上流への PR はこの枝から出す。`main` にはマージで入れる |
-| 上流の PR を取り込むとき | — | PR の head のコミットを `main` にマージで入れる |
+| 上流の PR を取り込むとき | — | PR の head のコミットを `main` にマージで入れる。マージの文面には番号を `#` 無しで書く（「pull request 40」） |
 
 直しの枝の名前は `fix/<チップ>-<主題>`（例 `fix/opz-fine`）。PR を出すと上流から見える。
 

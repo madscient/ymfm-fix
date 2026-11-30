@@ -1,5 +1,6 @@
-The comparison tools under doc/fork/tests/ (the C++, C header and Python
-files) are licensed under the MIT License below. They are built together with
+The comparison tools under doc/fork/tests/ (the C++, C header, Python and
+shell files) and the git hook under doc/fork/hooks/ are licensed under the MIT
+License below. They are built together with
 reference implementations that are licensed under the GPL or the LGPL; those
 are not part of this repository and are read from separate clones at build
 time. A binary built from these tools and a reference implementation is
