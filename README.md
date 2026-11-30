@@ -9,6 +9,7 @@
 >
 > * Includes upstream pull request [#40](https://github.com/aaronsgiles/ymfm/pull/40) (improvements to the ADPCM-B implementation), not yet merged upstream.
 > * Includes upstream pull request [#82](https://github.com/aaronsgiles/ymfm/pull/82) (YM2612 data writes go to the bank chosen by the address write), not yet merged upstream.
+> * YM2414 (OPZ): FINE is added to the multiple and to the fixed frequency instead of being ORed in ([#81](https://github.com/aaronsgiles/ymfm/issues/81)), and fixed frequency mode plays at the programmed frequency (upstream plays it about 1024 times too low). Both follow the phase generator of [YM2414-LLE](https://github.com/nukeykt/YM2414-LLE).
 
 <div style='text-align:center;margin:auto'>
 <img src='https://aarongiles.com/img/icon-ymfm.png' width='128px'>
