@@ -62,8 +62,10 @@ ymfm は BSD-3-Clause。比較に使う参照実装は GPL か LGPL なので、
 
 ## 6. 試験と実チップ
 
+- 比較の道具は `doc/fork/tests/`。組み方は `doc/fork/tests/README.md`。道具を足すときも `build.py` の表に足し、
+  ローカルのパスは書かない（参照実装の場所は環境変数か引数で渡す）
 - ymfm は `assert` を使う。Windows のデバッグ版で外れると、利用者の画面にダイアログが出て止まる。
-  比較の道具は `NDEBUG` を定義して組むか、ダイアログを出さない設定にしてから走らせる
+  比較の道具は `NDEBUG` を定義して組むか、ダイアログを出さない設定にしてから走らせる（`build.py` は両方する）
 - 実チップで鳴らす前、ポートに何かを送る前に、利用者に一声かける。道具と手順は
   [madscient/FMEngineTest](https://github.com/madscient/FMEngineTest) の `dev/hwtest/`。
   機材がどのマシンにあるかは、推測せず利用者に確かめる

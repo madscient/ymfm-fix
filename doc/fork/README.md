@@ -12,6 +12,9 @@
 | `doc/fork/README.md`（本書） | 事実と索引。上流との関係、枝、参照実装と資料 | 開発者・AI |
 | `doc/fork/plan.md` | 作業計画。我々が上流に出した issue の修正計画、決定、未決、見送り、経緯 | 開発者・AI |
 | `doc/fork/upstream-review.md` | 上流のオープンな issue と PR の評価 | 開発者・AI |
+| `doc/fork/tests/` | 比較の道具（ymfm と参照実装を同じ書き込み列で並べる）。組み方と一覧は `doc/fork/tests/README.md` | 開発者・AI |
+| `doc/fork/LICENSE` | `doc/fork/tests/` の道具のライセンス（MIT）。文書は対象外 | 開発者 |
+| `doc/fork/.gitattributes` | `.sh` を LF に固定する（Windows の作業ツリーから WSL の `sh` で走らせるため） | 開発者 |
 
 ## 上流から来た文書
 

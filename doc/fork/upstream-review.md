@@ -438,6 +438,9 @@ Y8950 の EOS は、PR では `$04` の bit4 を書いたときだけ消え、IR
 **別件**（81aec25 から。PR #40 と無関係。**確認済み（読解）**）：`y8950::save_restore()`（`ymfm_opl.cpp:900-905`）が ADPCM-B の状態
 （`m_adpcm_b`）を保存していない。
 
+**組み立ての警告**（**確認済み**：2026-12-01、GCC 15.2 の `-std=c++14 -O2 -DNDEBUG -Wall`、`doc/fork/tests/gcc_warnings.sh`）：PR #40 は
+`adpcm_b_channel::advance_address()`（取り込み後の `ymfm_adpcm.cpp:688`）に -Wsign-compare を 1 件足す（`uint32_t` と `int` の比較）。81aec25 には無い。
+
 ## #17：Reface DX の核の要望
 
 **主張**：Reface DX の音を出す核を足してほしい、という要望。報告者自身が「調べが要る」と書き、2021-09 に別の人が別の
