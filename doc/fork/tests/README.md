@@ -17,7 +17,8 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 - `--ymfm` を省くと、このリポジトリの `src/` で組む。別の版の ymfm（上流の `81aec25` のクローンなど）の `src/` を渡すと、
   同じ道具で版どうしを比べられる
 - 参照実装の場所は `--ref` か環境変数で渡す。名前は `NUKED_OPN2_DIR`（nukeykt/Nuked-OPN2）、`NUKED_OPM_DIR`
-  （nukeykt/Nuked-OPM）、`NUKED_OPL2_DIR`（nukeykt/Nuked-OPL2-Lite）、`YM2414_LLE_DIR`（nukeykt/YM2414-LLE）
+  （nukeykt/Nuked-OPM）、`NUKED_OPL2_DIR`（nukeykt/Nuked-OPL2-Lite）、`NUKED_OPLL_DIR`（nukeykt/Nuked-OPLL）、
+  `YM2414_LLE_DIR`（nukeykt/YM2414-LLE）
 - 出力先を省くと `<一時ディレクトリ>/ymfm-fork-tests/<道具>`。最後の行に実行ファイルのパスが出る
 - Windows では vswhere で MSVC を探す（`VCVARS64` に vcvars64.bat を渡しても、開発者用のプロンプトから走らせてもよい）。
   ほかでは `c++` と `cc`
@@ -36,6 +37,7 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 | `ym2608_eos` | YM2608 の ADPCM-B の 1 ブロックを再生し、EOS の時刻、外部の読み出し、出力に使われたニブルの数を数える | #40 |
 | `rsopna_shim` | hyano/opna-analyze の装置の側（`basic/rsopna.bas`）の代わりに ymfm の ym2608 を動かす | #40 |
 | `opz_pg_cmp` | YM2414 の 32 オペレータを同じ設定にして、YM2414-LLE の位相の増分（`pg_add`）と ymfm の位相の増分を整数で比べる。倍率のモード（KC・KF・MUL・FINE）と固定周波数のモード（FXR・FXF・FINE）を一通り。引数は `[ratio\|fixed\|all] [上位 N 件]`。1 回に約 2 分 | #81（`plan.md` §1.2 の A） |
+| `opll_eg_cmp` | YM2413 の EG を ymfm と Nuked-OPLL で並べる。`ksr`：DP と固定のリリースレート（RR 7・RS 5）に KSR が掛かるかを、同じ速さを音色で与えた対照と比べる（KSR 0・1、block 0・7）。`mod`：キーオフの後にモジュレータの EG が止まるか（チャンネル 0・8 と、リズムの BD・HH・TOM）。引数は `[ksr\|mod\|all]`。食い違いがあれば終了コード 1。1 回に数秒 | #78 の 3・4、#68（`plan.md` §1.4 の I・J） |
 
 `ssgeg/` の補助（Python）：
 
