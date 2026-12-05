@@ -1,7 +1,7 @@
 // YM2413 envelope generator, ymfm vs Nuked-OPLL (upstream issue #78 items 3 and 4,
 // and #68).
 //
-// usage: opll_eg_cmp [ksr|mod|all]
+// usage: opll_eg_cmp [ksr|mod|rhythm|all]
 //   ksr: KSR on the DP rate and the fixed release rates. Carrier of channel 0, user
 //        instrument, AR 15. Each fixed rate is run next to a control that reaches the
 //        same nominal rate through the instrument data:
@@ -17,6 +17,8 @@
 //        over the next 100 ms, in dB. User instrument on channel 0 (EGT 1 with RR 7,
 //        EGT 0, SUS on) and channel 8 with rhythm mode off; then rhythm mode with BD,
 //        HH and TOM keyed (the modulators of channels 6, 7 and 8).
+//   rhythm: how fast HH and TOM (built-in data, EGT 0, RR 7 and RR 9) fall after key
+//        off, with SUS off and on: the samples from 12 dB to 36 dB.
 //
 // The envelope is in dB: ymfm's attenuation is 10 bits of 0.09375 dB, Nuked-OPLL's
 // eg_level 7 bits of 0.375 dB. The 12-36 dB window stays inside both ranges, and
@@ -275,6 +277,51 @@ static void measure_rhythm(Chip &c, double at_off[3], double change[3])
 		change[i] = c.eg_db(6 + i, 0) - at_off[i];
 }
 
+// HH (bit 0 of $0E, modulator of channel 7) or TOM (bit 2, modulator of channel 8)
+// keyed alone for 200 samples, then keyed off; the span is taken after the key off
+template<class Chip>
+static int measure_rhythm_release(Chip &c, int ch, bool sus)
+{
+	c.write(0x10 + ch, 0x20);
+	c.write(0x20 + ch, (sus ? 0x20 : 0x00) | (4 << 1) | 0x01);
+	c.write(0x30 + ch, 0x00);
+	c.write(0x0e, 0x20);
+	c.samples(100);
+	c.write(0x0e, 0x20 | (ch == 7 ? 0x01 : 0x04));
+	c.samples(200);
+	c.write(0x0e, 0x20);
+	return span(c, ch, 0, 12.0, 36.0, 400000);
+}
+
+static int report_rhythm(int slot[9][2])
+{
+	printf("== rhythm: HH and TOM after key off, samples from 12 dB to 36 dB\n");
+	printf("   case        |  Nuked   ymfm  ymfm/Nuked\n");
+	static const struct { const char *name; int ch; bool sus; } cases[] = {
+		{ "HH         ", 7, false },
+		{ "TOM        ", 8, false },
+		{ "HH  SUS on ", 7, true },
+		{ "TOM SUS on ", 8, true },
+	};
+	int differ = 0, rows = 0;
+	for (auto &r : cases)
+	{
+		nuked_side n;
+		memcpy(n.slot, slot, sizeof(n.slot));
+		ymfm_side y;
+		int ns = measure_rhythm_release(n, r.ch, r.sus);
+		int ys = measure_rhythm_release(y, r.ch, r.sus);
+		double ratio = double(ys) / ns;
+		// the same 5 % as in report_ksr
+		bool bad = ns <= 0 || ys <= 0 || std::fabs(ratio - 1) > 0.05;
+		differ += bad;
+		rows++;
+		printf("   %s | %6d %6d  %10.3f%s\n", r.name, ns, ys, ratio, bad ? "  differs" : "");
+	}
+	printf("   %d of %d rows differ\n", differ, rows);
+	return differ;
+}
+
 static const char *verdict(double change) { return change == 0 ? "holds" : "releases"; }
 
 static int report_mod(int slot[9][2])
@@ -331,5 +378,7 @@ int main(int argc, char *argv[])
 		differ += report_ksr(slot);
 	if (mode == "mod" || mode == "all")
 		differ += report_mod(slot);
+	if (mode == "rhythm" || mode == "all")
+		differ += report_rhythm(slot);
 	return differ ? 1 : 0;
 }
