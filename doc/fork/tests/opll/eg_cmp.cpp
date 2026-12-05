@@ -1,7 +1,7 @@
 // YM2413 envelope generator, ymfm vs Nuked-OPLL (upstream issue #78 items 3 and 4,
 // and #68).
 //
-// usage: opll_eg_cmp [ksr|mod|rhythm|all]
+// usage: opll_eg_cmp [ksr|mod|rhythm|range|all]
 //   ksr: KSR on the DP rate and the fixed release rates. Carrier of channel 0, user
 //        instrument, AR 15. Each fixed rate is run next to a control that reaches the
 //        same nominal rate through the instrument data:
@@ -19,16 +19,24 @@
 //        HH and TOM keyed (the modulators of channels 6, 7 and 8).
 //   rhythm: how fast HH and TOM (built-in data, EGT 0, RR 7 and RR 9) fall after key
 //        off, with SUS off and on: the samples from 12 dB to 36 dB.
+//   range: the envelope's step and range (upstream issue #78 items 1 and 2). Carrier of
+//        channel 0, F-number 290, block 4, KSR 0:
+//          step:   DR 2 from 0 dB to 30 dB; the median step in dB and in samples
+//          bottom: RR 4 after key off; the last levels before the envelope ends
+//          SL:     DR 4 held with SL 14 and SL 15; where the decay stops
+//          attack: AR 4 and AR 3 from silence; the number of levels and the first ones
 //
 // The envelope is in dB: ymfm's attenuation is 10 bits of 0.09375 dB, Nuked-OPLL's
 // eg_level 7 bits of 0.375 dB. The 12-36 dB window stays inside both ranges, and
 // inside the DP stage of both (ymfm leaves DP at 48 dB, Nuked-OPLL at 46.5 dB).
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 extern "C" {
 #include "opll.h"
@@ -322,6 +330,177 @@ static int report_rhythm(int slot[9][2])
 	return differ;
 }
 
+// carrier of channel 0 alone (modulator AR 0, TL 63), F-number 290, block 4, KSR 0
+template<class Chip>
+static void program_carrier(Chip &c, int ar, int dr, int sl, int rr)
+{
+	c.write(0x00, 0x21);
+	c.write(0x01, 0x21);                          // carrier EGT 1, KSR 0, MUL 1
+	c.write(0x02, 0x3f);
+	c.write(0x03, 0x00);
+	c.write(0x04, 0x00);                          // modulator AR 0
+	c.write(0x05, (ar << 4) | dr);
+	c.write(0x06, 0x00);
+	c.write(0x07, (sl << 4) | rr);
+	c.write(0x30, 0x00);
+	c.write(0x10, 0x22);                          // F-number 290
+}
+
+// the levels the envelope passes through, consecutive repeats removed, with the sample
+// at which each one starts; stops after `samples` or once stop(level) is true
+template<class Chip, class Stop>
+static void trace(Chip &c, int samples, std::vector<double> &levels, std::vector<int> &at, Stop stop)
+{
+	for (int t = 0; t < samples; t++)
+	{
+		double db = c.eg_db(0, 1);
+		if (levels.empty() || db != levels.back())
+		{
+			levels.push_back(db);
+			at.push_back(t);
+		}
+		if (stop(db))
+			break;
+		c.samples(1);
+	}
+}
+
+struct range_result
+{
+	double step_db = 0;          // median step from 0 dB to 30 dB
+	int step_samples = 0;        // median samples between steps
+	std::vector<double> bottom;  // the last levels of the release
+	double sl14 = 0, sl15 = 0;   // where the decay stops
+	std::vector<double> attack4, attack3;
+};
+
+static double median(std::vector<double> v)
+{
+	if (v.empty())
+		return 0;
+	std::sort(v.begin(), v.end());
+	return v[v.size() / 2];
+}
+
+template<class Chip>
+static range_result measure_range(int slot[9][2])
+{
+	range_result r;
+	auto make = [&](Chip &c) {
+		if constexpr (std::is_same<Chip, nuked_side>::value)
+			memcpy(c.slot, slot, sizeof(c.slot));
+	};
+	{
+		Chip c;
+		make(c);
+		program_carrier(c, 15, 2, 15, 0);
+		c.write(0x20, 0x19);                      // key on, block 4
+		// ymfm takes the write at once and has not attacked yet; start from 0 dB
+		for (int t = 0; t < 10000 && c.eg_db(0, 1) != 0; t++)
+			c.samples(1);
+		std::vector<double> lv;
+		std::vector<int> at;
+		trace(c, 2000000, lv, at, [](double db) { return db >= 30.0; });
+		std::vector<double> steps, gaps;
+		for (size_t i = 2; i < lv.size(); i++)     // from the second step on: the first one starts at the key on
+		{
+			steps.push_back(lv[i] - lv[i - 1]);
+			gaps.push_back(at[i] - at[i - 1]);
+		}
+		r.step_db = median(steps);
+		r.step_samples = int(median(gaps));
+	}
+	{
+		Chip c;
+		make(c);
+		program_carrier(c, 15, 0, 0, 4);
+		c.write(0x20, 0x19);
+		c.samples(2000);
+		c.write(0x20, 0x09);                      // key off
+		std::vector<double> lv;
+		std::vector<int> at;
+		double last = -1;
+		int same = 0;
+		// ends when the level has not changed for 100000 samples
+		trace(c, 2000000, lv, at, [&](double db) { same = (db == last) ? same + 1 : 0; last = db; return same > 100000; });
+		size_t n = std::min<size_t>(lv.size(), 4);
+		r.bottom.assign(lv.end() - n, lv.end());
+	}
+	for (int sl : { 14, 15 })
+	{
+		Chip c;
+		make(c);
+		program_carrier(c, 15, 4, sl, 0);
+		c.write(0x20, 0x19);
+		c.samples(600000);
+		(sl == 14 ? r.sl14 : r.sl15) = c.eg_db(0, 1);
+	}
+	for (int ar : { 4, 3 })
+	{
+		Chip c;
+		make(c);
+		program_carrier(c, ar, 0, 0, 0);
+		c.write(0x20, 0x19);
+		std::vector<double> lv;
+		std::vector<int> at;
+		trace(c, 2000000, lv, at, [](double db) { return db == 0; });
+		(ar == 4 ? r.attack4 : r.attack3) = lv;
+	}
+	return r;
+}
+
+static std::string list_db(const std::vector<double> &v, size_t max)
+{
+	std::string s;
+	char b[32];
+	for (size_t i = 0; i < v.size() && i < max; i++)
+	{
+		snprintf(b, sizeof(b), " %.2f", v[i]);
+		s += b;
+	}
+	if (v.size() > max)
+		s += " ...";
+	return s;
+}
+
+static int report_range(int slot[9][2])
+{
+	range_result n = measure_range<nuked_side>(slot);
+	range_result y = measure_range<ymfm_side>(slot);
+	int differ = 0, rows = 0;
+	auto row = [&](const char *name, bool bad, const std::string &ns, const std::string &ys) {
+		differ += bad;
+		rows++;
+		printf("   %-8s Nuked %s\n   %-8s ymfm  %s%s\n", name, ns.c_str(), "", ys.c_str(), bad ? "  differs" : "");
+	};
+	char nb[256], yb[256];
+	printf("== range: envelope step and range, carrier of channel 0, F-number 290, block 4, KSR 0\n");
+	snprintf(nb, sizeof(nb), "%.4f dB every %d samples", n.step_db, n.step_samples);
+	snprintf(yb, sizeof(yb), "%.4f dB every %d samples", y.step_db, y.step_samples);
+	row("step", std::fabs(n.step_db - y.step_db) > 0.001, nb, yb);
+	// the envelope's last levels: the same values, to a tenth of a step of 0.375 dB
+	bool bottom_bad = n.bottom.size() != y.bottom.size();
+	for (size_t i = 0; !bottom_bad && i < n.bottom.size(); i++)
+		bottom_bad = std::fabs(n.bottom[i] - y.bottom[i]) > 0.04;
+	row("bottom", bottom_bad, "last levels" + list_db(n.bottom, 8), "last levels" + list_db(y.bottom, 8));
+	snprintf(nb, sizeof(nb), "SL 14 stops at %.2f dB, SL 15 at %.2f dB", n.sl14, n.sl15);
+	snprintf(yb, sizeof(yb), "SL 14 stops at %.2f dB, SL 15 at %.2f dB", y.sl14, y.sl15);
+	row("SL", std::fabs(n.sl14 - y.sl14) > 0.04 || std::fabs(n.sl15 - y.sl15) > 0.04, nb, yb);
+	for (int ar : { 4, 3 })
+	{
+		auto &na = ar == 4 ? n.attack4 : n.attack3;
+		auto &ya = ar == 4 ? y.attack4 : y.attack3;
+		bool bad = na.size() != ya.size();
+		for (size_t i = 0; !bad && i < na.size(); i++)
+			bad = std::fabs(na[i] - ya[i]) > 0.04;
+		snprintf(nb, sizeof(nb), "%zu levels:", na.size());
+		snprintf(yb, sizeof(yb), "%zu levels:", ya.size());
+		row(ar == 4 ? "AR 4" : "AR 3", bad, nb + list_db(na, 14), yb + list_db(ya, 14));
+	}
+	printf("   %d of %d rows differ\n", differ, rows);
+	return differ;
+}
+
 static const char *verdict(double change) { return change == 0 ? "holds" : "releases"; }
 
 static int report_mod(int slot[9][2])
@@ -380,5 +559,7 @@ int main(int argc, char *argv[])
 		differ += report_mod(slot);
 	if (mode == "rhythm" || mode == "all")
 		differ += report_rhythm(slot);
+	if (mode == "range" || mode == "all")
+		differ += report_range(slot);
 	return differ ? 1 : 0;
 }

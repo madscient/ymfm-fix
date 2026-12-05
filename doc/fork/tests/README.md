@@ -38,7 +38,7 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 | `ym2608_eos` | YM2608 の ADPCM-B の 1 ブロックを再生し、EOS の時刻、外部の読み出し、出力に使われたニブルの数を数える | #40 |
 | `rsopna_shim` | hyano/opna-analyze の装置の側（`basic/rsopna.bas`）の代わりに ymfm の ym2608 を動かす | #40 |
 | `opz_pg_cmp` | YM2414 の 32 オペレータを同じ設定にして、YM2414-LLE の位相の増分（`pg_add`）と ymfm の位相の増分を整数で比べる。倍率のモード（KC・KF・MUL・FINE）と固定周波数のモード（FXR・FXF・FINE）を一通り。引数は `[ratio\|fixed\|all] [上位 N 件]`。1 回に約 2 分 | #81（`plan.md` §1.2 の A） |
-| `opll_eg_cmp` | YM2413 の EG を ymfm と Nuked-OPLL で並べる。`ksr`：DP と固定のリリースレート（RR 7・RS 5）に KSR が掛かるかを、同じ速さを音色で与えた対照と比べる（KSR 0・1、block 0・7）。`mod`：キーオフの後にモジュレータの EG が止まるか（チャンネル 0・8 と、リズムの BD・HH・TOM）。`rhythm`：リズムの HH・TOM がキーオフの後に下がる速さ（SUS なし・あり）。引数は `[ksr\|mod\|rhythm\|all]`。食い違いがあれば終了コード 1。1 回に数秒 | #78 の 3・4、#68（`plan.md` §1.4 の I・J・J2） |
+| `opll_eg_cmp` | YM2413 の EG を ymfm と Nuked-OPLL で並べる。`ksr`：DP と固定のリリースレート（RR 7・RS 5）に KSR が掛かるかを、同じ速さを音色で与えた対照と比べる（KSR 0・1、block 0・7）。`mod`：キーオフの後にモジュレータの EG が止まるか（チャンネル 0・8 と、リズムの BD・HH・TOM）。`rhythm`：リズムの HH・TOM がキーオフの後に下がる速さ（SUS なし・あり）。`range`：EG の刻み、解放の終わりの値、SL 14・15 で止まる深さ、アタックの値の並び。引数は `[ksr\|mod\|rhythm\|range\|all]`。食い違いがあれば終了コード 1（`range` は K を直すまで食い違う）。1 回に十数秒 | #78、#68（`plan.md` §1.4 の I・J・J2・K） |
 
 `ssgeg/` の補助（Python）：
 
