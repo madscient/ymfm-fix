@@ -35,7 +35,7 @@
     セッションが使っているので、後日。測るのは KC 7E・MUL 1・FINE 13（YM2414-LLE なら 4312Hz、ymfm なら 7808Hz）。
     鳴らす前に利用者に一声かける
   - #83・#84・#85・#87 に上流から反応があれば読む。取り込まれたら、ルートの `README.md` の冒頭の「Differences from upstream」から外す
-  - 上流の PR #86（2026-12-05、別の人。状態の保存の欠け）を読む。§1.6 の P と重なるかを見る
+  - 上流の PR #86（2026-12-05、別の人。状態の保存の欠け）は読んだ。§1.6 の P とは重ならない（§1.6 の下）
   - §1.5 の 4（B・C）は §4.4（OPZ の L/R）が決まってから。§1.6 の M〜P は合間に入れる
 
 ## §1 我々が上流に出した issue の修正計画
@@ -189,9 +189,15 @@ M〜P はフォークで持ち、L は実チップの結果の後に決める（
 | M. `engine_timer_expired()` の範囲の外を弾く | #60 | `ymfm_fm.ipp:1507` の assert の直後に 1 行 | 小 |
 | N. 非 OPL のリズムの経路の添字を C++14 の範囲で外に出さない | #72（PR #75 の代わり） | `ymfm_fm.ipp:1347-1348` | 小 |
 | O. YMF289B の `output_data` を `OUTPUTS` に合わせる | PR #69 の代わり | `ymfm_opl.h:688` | 小 |
-| P. Y8950 の状態の保存に ADPCM-B を入れる | 評価の途中で見つけた（issue は無い） | `y8950::save_restore()`（`ymfm_opl.cpp:900-905`） | 小 |
+| P. Y8950 の状態の保存に ADPCM-B を入れる | 評価の途中で見つけた（issue は無い） | `y8950::save_restore()`（`ymfm_opl.cpp:900-905`。`main` では 911-916） | 小 |
 
 #50（鳴っている途中の SSG-EG の bit2 の書き換え）と #73（Timer 1 の分周）は、実チップの結果しだいで候補になる。
+
+上流の PR #86（2026-12-05、別の人、head `c0de9ae`）と P（**確認済み（読解）**、2026-12-05）：#86 は、YMF278B の PCM エンジンのレジスタと、
+OPM・OPZ のノイズの LFO の波形（`m_lfo_waveform[3]`）を、状態の保存に足す（`ymfm_opm.cpp`・`ymfm_opz.cpp`・`ymfm_pcm.cpp` に 3〜4 行ずつ）。
+Y8950 には触れないので、P とは重ならない。`main` の `y8950::save_restore()` は今も ADPCM-B を保存しない（同じ ADPCM-B を持つ
+`ym2608::save_restore()` は `m_adpcm_b.save_restore(state)` を呼ぶ、`ymfm_opn.cpp:1032`）。#86 は `fix/opz-fixed-freq` とも `main` とも
+衝突しない（`git merge-tree`、**確認済み**）。#86 の本文の MAME の 256 セットの試験に Y8950 を使うものがあったかは、本文に書かれていない
 
 ## §2 上流のオープンな issue と PR の評価
 
