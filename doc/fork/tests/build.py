@@ -45,6 +45,7 @@ TOOLS = {
     "opll_eg_cmp": (["opll/eg_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
     "y8950_read_cmp": (["adpcmb/y8950_read_cmp.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp"], {}),
     "adpcmb_save_cmp": (["adpcmb/save_cmp.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp"], {}),
+    "outputs_check": (["regress/outputs_check.cpp"], [], {}),
     "fm_hash": (["regress/fm_hash.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp", "ymfm_opm.cpp", "ymfm_opz.cpp", "ymfm_misc.cpp"], {}),
 }
 

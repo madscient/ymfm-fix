@@ -73,6 +73,7 @@ int main()
 	run<ymfm::y8950>("y8950", 7, 1);
 	run<ymfm::ym3812>("ym3812", 8, 1);
 	run<ymfm::ymf262>("ymf262", 9, 2);
+	run<ymfm::ymf289b>("ymf289b", 15, 2);
 	run<ymfm::ym2414>("ym2414", 10, 1);
 	run<ymfm::ym2413>("ym2413", 11, 1);
 	run<ymfm::ym2423>("ym2423", 12, 1);
