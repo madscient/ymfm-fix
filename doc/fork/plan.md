@@ -36,6 +36,8 @@
     鳴らす前に利用者に一声かける
   - #83・#84・#85・#87 に上流から反応があれば読む。取り込まれたら、ルートの `README.md` の冒頭の「Differences from upstream」から外す
   - 上流の PR #86（2026-12-05、別の人。状態の保存の欠け）は読んだ。§1.6 の P とは重ならない（§1.6 の下）
+  - M・N・O（§1.6）を 2026-12-06 に直して `main` に入れた。M は上流への PR、N と O は別の人の PR（#75・#69）へのコメント。
+    文面を利用者に見せる
   - P（§1.6）は 2026-12-06 に直して `main` に入れ、利用者が文面を了承して [#88](https://github.com/aaronsgiles/ymfm/pull/88) として出した。
     #83・#84・#85・#87 と同じく、上流から反応があれば読む
   - §1.5 の 4（B・C）は §4.4（OPZ の L/R）が決まってから。§1.6 の M〜P は合間に入れる
@@ -188,9 +190,9 @@ M〜P はフォークで持ち、L は実チップの結果の後に決める（
 | 項目 | 元 | 変えるところ | 大きさ |
 |---|---|---|---|
 | L. SSG-EG の反転して保持するモード | #49 | `ymfm_fm.ipp:644-645`。Nuked-OPN2 の形（値を揃えない）にするだけでは、保持が無音になる割合が Nuked-OPN2 と合わない（評価の #49）。直し方は実チップの結果を見てから決める | 中 |
-| M. `engine_timer_expired()` の範囲の外を弾く | #60 | `ymfm_fm.ipp:1507` の assert の直後に 1 行 | 小 |
-| N. 非 OPL のリズムの経路の添字を C++14 の範囲で外に出さない | #72（PR #75 の代わり） | `ymfm_fm.ipp:1347-1348` | 小 |
-| O. YMF289B の `output_data` を `OUTPUTS` に合わせる | PR #69 の代わり | `ymfm_opl.h:688` | 小 |
+| M. `engine_timer_expired()` の範囲の外を弾く | #60 | `ymfm_fm.ipp:1507` の assert の直後に 1 行。2026-12-06 に `fix/fm-timer-index` で直して `main` に入れた | 小 |
+| N. 非 OPL のリズムの経路の添字を C++14 の範囲で外に出さない | #72（PR #75 の代わり） | `ymfm_fm.ipp:1347-1348`。2026-12-06 に `fix/fm-rhythm-index` で直して `main` に入れた | 小 |
+| O. YMF289B の `output_data` を `OUTPUTS` に合わせる | PR #69 の代わり | `ymfm_opl.h:688`。2026-12-06 に `fix/ymf289b-output-data` で直して `main` に入れた | 小 |
 | P. Y8950 の状態の保存に ADPCM-B を入れる | 評価の途中で見つけた（issue は無い） | `y8950::save_restore()`（`ymfm_opl.cpp:900-905`。`main` では 911-916）。2026-12-06 に `fix/y8950-save-adpcm-b`（1 行）で直して `main` に入れ、上流に #88 を出した | 小 |
 
 #50（鳴っている途中の SSG-EG の bit2 の書き換え）と #73（Timer 1 の分周）は、実チップの結果しだいで候補になる。
@@ -619,3 +621,29 @@ YMEngine の `doc/UPSTREAM.md`（我々が出した issue の正本）を読む�
 - `ymfm_opl.cpp` は `/std:c++14 /W4` で組め、警告の数は上流と同じ（**確認済み**）。ほかの直しの枝 4 本とは `git merge-tree` で衝突しない
 - PR の文面を、主張ごとの根拠を添えて見せ、利用者の了承（「pushして、そのまま出していいよ」）を得て `main` と直しの枝を push し、
   #88 を出した。上流から読み戻した本文は案と同じで、1 コミット・1 行
+
+### 2026-12-06 M・N・O（コンパイラの警告と YMF289B の出力の型）
+
+- 利用者が「2」（§1.6 の M〜O）を選んだ。3 本の枝を `upstream/main` から切った：`fix/fm-timer-index`（M、5 行）、`fix/fm-rhythm-index`（N、
+  7 行足して 3 行消す）、`fix/ymf289b-output-data`（O、2 行の並べ替え）
+- 確かめる道具：
+  - N の警告は、Visual Studio の Clang 22（clang-cl）では、テンプレートの中の範囲外に出ない。テンプレートでない範囲外には出るので、
+    MSVC との互換のモードの違いと見ている（**推測**）。emsdk の Clang 24 を、`wasm32-unknown-emscripten` の向けで、`__EMSCRIPTEN__` と
+    互換のヘッダを足して構文の検査だけに使うと、#72 と同じ警告（`ymfm_fm.ipp:1347`・`1348`）が出た
+  - M は、評価と同じく WSL の Ubuntu の GCC 15.2 で `gcc_warnings.sh`
+  - O は、全チップのクラス 25 個で `output_data` の値の数と `OUTPUTS` を並べる `outputs_check` を足した
+  - 振る舞いが変わらないことは、`fm_hash` に YMF289B を足した 15 チップで見た
+- 結果（**確認済み**）：
+
+  | 項目 | 上流 `81aec25` | 直しの枝 |
+  |---|---|---|
+  | M（GCC 15.2、C++14、`-O2`・`-O3`） | `ymfm_opl.cpp` に 2 件、`ymfm_opq.cpp` に 1 件の範囲外 | 0 件 |
+  | N（emsdk の Clang 24、C++14） | `ymfm_opn.cpp` に 2 件の範囲外 | 0 件。PR #75 は範囲外 0 件で、C++17 の拡張の警告が 6 件 |
+  | O（`outputs_check`） | `ymf289b` だけが食い違う（`OUTPUTS` 2、`output_data` 4） | 0 件 |
+  | `fm_hash`（15 チップ） | — | 3 本とも上流と同じ |
+
+  MSVC の `/std:c++14 /W4` の警告の数は、3 本とも上流と同じ（FM の 5 ファイル）。`examples/buildall` も O の枝で組める
+- `main` に 3 本をマージした後：`opll_eg_cmp`・`y8950_read_cmp`・`adpcmb_save_cmp`・`outputs_check` はどれも食い違い 0、`fm_hash` は
+  マージ前と同じ、emsdk の Clang の範囲外は 0 件、GCC 15.2 の範囲外は 0 件（残る 1 件は PR #40 から来た `ymfm_adpcm.cpp` の符号の比較）
+- 衝突の検査（`git merge-tree`）は、3 本とほかの直しの枝・`main` の組で 0 件。同じ行を書き換えた PR #75 と N の組で衝突が出ることを
+  先に確かめた
