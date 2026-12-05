@@ -1388,9 +1388,13 @@ void fm_engine_base<RegisterType>::output(output_data &output, uint32_t rshift, 
 		// we don't support the OPM noise channel here; ensure it is off
 		assert(m_regs.noise_enable() == 0);
 
-		// precompute the operator 13+17 phase selection value
-		uint32_t op13phase = m_operator[13]->phase();
-		uint32_t op17phase = m_operator[17]->phase();
+		// precompute the operator 13+17 phase selection value; every register
+		// type instantiates this, so keep the indexes in range for those with
+		// fewer operators, which have no rhythm mode and never get here
+		constexpr uint32_t op13 = (OPERATORS > 13) ? 13 : 0;
+		constexpr uint32_t op17 = (OPERATORS > 17) ? 17 : 0;
+		uint32_t op13phase = m_operator[op13]->phase();
+		uint32_t op17phase = m_operator[op17]->phase();
 		uint32_t phase_select = (bitfield(op13phase, 2) ^ bitfield(op13phase, 7)) | bitfield(op13phase, 3) | (bitfield(op17phase, 5) ^ bitfield(op17phase, 3));
 
 		// sum over all the desired channels
