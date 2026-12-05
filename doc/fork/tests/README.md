@@ -34,6 +34,7 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 | `opm_timer_cmp` | YM2151 のタイマーの周期と初回、`$14` の書き込みから IRQ とフラグが落ちるまで、ビジー。ymfm と Nuked-OPM | #52 |
 | `opl_timer_cmp` | OPL のタイマー 1 と、AdLib の検出の列。ymfm（ym3812・ymf262）と Nuked-OPL2-Lite | #73 |
 | `y8950_probe` | #76・#77 の手順（`$0F` の読み出し、`$08` の bit0・bit1 で読まれる番地とアクセス種別）と、EOS の解除 | #40、#76、#77 |
+| `y8950_read_cmp` | Y8950 の `$0F`（ADPCM-DATA）を読んだ結果を、同じ手順の YM2608 の `$108` と比べる（返る値、BRDY・EOS、外部メモリの読み出しの番地）。メモリの読み出しのモードを 5 通りと、メモリに届かないモードを 3 通り。`-v` で両方の記録を出す。食い違いがあれば終了コード 1 | #77（`plan.md` §1.3 の F） |
 | `ym2608_eos` | YM2608 の ADPCM-B の 1 ブロックを再生し、EOS の時刻、外部の読み出し、出力に使われたニブルの数を数える | #40 |
 | `rsopna_shim` | hyano/opna-analyze の装置の側（`basic/rsopna.bas`）の代わりに ymfm の ym2608 を動かす | #40 |
 | `opz_pg_cmp` | YM2414 の 32 オペレータを同じ設定にして、YM2414-LLE の位相の増分（`pg_add`）と ymfm の位相の増分を整数で比べる。倍率のモード（KC・KF・MUL・FINE）と固定周波数のモード（FXR・FXF・FINE）を一通り。引数は `[ratio\|fixed\|all] [上位 N 件]`。1 回に約 2 分 | #81（`plan.md` §1.2 の A） |
