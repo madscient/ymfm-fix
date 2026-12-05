@@ -369,9 +369,11 @@ struct range_result
 {
 	double step_db = 0;          // median step from 0 dB to 30 dB
 	int step_samples = 0;        // median samples between steps
+	double speed = 0;            // dB per 1000 samples over the same span
 	std::vector<double> bottom;  // the last levels of the release
 	double sl14 = 0, sl15 = 0;   // where the decay stops
 	std::vector<double> attack4, attack3;
+	int attack4_samples = 0, attack3_samples = 0;   // from key on to 0 dB
 };
 
 static double median(std::vector<double> v)
@@ -409,6 +411,8 @@ static range_result measure_range(int slot[9][2])
 		}
 		r.step_db = median(steps);
 		r.step_samples = int(median(gaps));
+		if (lv.size() > 2)
+			r.speed = (lv.back() - lv[1]) / (at.back() - at[1]) * 1000;
 	}
 	{
 		Chip c;
@@ -445,6 +449,7 @@ static range_result measure_range(int slot[9][2])
 		std::vector<int> at;
 		trace(c, 2000000, lv, at, [](double db) { return db == 0; });
 		(ar == 4 ? r.attack4 : r.attack3) = lv;
+		(ar == 4 ? r.attack4_samples : r.attack3_samples) = at.back();
 	}
 	return r;
 }
@@ -475,9 +480,11 @@ static int report_range(int slot[9][2])
 	};
 	char nb[256], yb[256];
 	printf("== range: envelope step and range, carrier of channel 0, F-number 290, block 4, KSR 0\n");
-	snprintf(nb, sizeof(nb), "%.4f dB every %d samples", n.step_db, n.step_samples);
-	snprintf(yb, sizeof(yb), "%.4f dB every %d samples", y.step_db, y.step_samples);
-	row("step", std::fabs(n.step_db - y.step_db) > 0.001, nb, yb);
+	// the speed is compared with the same 5 % as in report_ksr; the median spacing
+	// is shown only, since the spacing alternates for rates whose low bits are not 0
+	snprintf(nb, sizeof(nb), "%.4f dB, median every %d samples, %.4f dB per 1000 samples", n.step_db, n.step_samples, n.speed);
+	snprintf(yb, sizeof(yb), "%.4f dB, median every %d samples, %.4f dB per 1000 samples", y.step_db, y.step_samples, y.speed);
+	row("step", std::fabs(n.step_db - y.step_db) > 0.001 || n.speed <= 0 || std::fabs(y.speed / n.speed - 1) > 0.05, nb, yb);
 	// the envelope's last levels: the same values, to a tenth of a step of 0.375 dB
 	bool bottom_bad = n.bottom.size() != y.bottom.size();
 	for (size_t i = 0; !bottom_bad && i < n.bottom.size(); i++)
@@ -490,11 +497,13 @@ static int report_range(int slot[9][2])
 	{
 		auto &na = ar == 4 ? n.attack4 : n.attack3;
 		auto &ya = ar == 4 ? y.attack4 : y.attack3;
-		bool bad = na.size() != ya.size();
+		int ns = ar == 4 ? n.attack4_samples : n.attack3_samples;
+		int ys = ar == 4 ? y.attack4_samples : y.attack3_samples;
+		bool bad = na.size() != ya.size() || ns <= 0 || std::fabs(double(ys) / ns - 1) > 0.05;
 		for (size_t i = 0; !bad && i < na.size(); i++)
 			bad = std::fabs(na[i] - ya[i]) > 0.04;
-		snprintf(nb, sizeof(nb), "%zu levels:", na.size());
-		snprintf(yb, sizeof(yb), "%zu levels:", ya.size());
+		snprintf(nb, sizeof(nb), "%d samples to 0 dB, %zu levels:", ns, na.size());
+		snprintf(yb, sizeof(yb), "%d samples to 0 dB, %zu levels:", ys, ya.size());
 		row(ar == 4 ? "AR 4" : "AR 3", bad, nb + list_db(na, 14), yb + list_db(ya, 14));
 	}
 	printf("   %d of %d rows differ\n", differ, rows);

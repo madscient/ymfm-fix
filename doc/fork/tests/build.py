@@ -44,6 +44,7 @@ TOOLS = {
     "opz_pg_cmp": (["opz/pg_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opll_eg_cmp": (["opll/eg_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
     "y8950_read_cmp": (["adpcmb/y8950_read_cmp.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp"], {}),
+    "fm_hash": (["regress/fm_hash.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp", "ymfm_opm.cpp", "ymfm_opz.cpp", "ymfm_misc.cpp"], {}),
 }
 
 
