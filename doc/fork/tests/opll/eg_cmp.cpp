@@ -374,6 +374,9 @@ struct range_result
 	double sl14 = 0, sl15 = 0;   // where the decay stops
 	std::vector<double> attack4, attack3;
 	int attack4_samples = 0, attack3_samples = 0;   // from key on to 0 dB
+	// levels of the attack held for 100 samples or more: what shows as flat
+	// steps in the output (the chip climbs in bursts of a few levels)
+	int attack4_held = 0, attack3_held = 0;
 };
 
 static double median(std::vector<double> v)
@@ -450,6 +453,10 @@ static range_result measure_range(int slot[9][2])
 		trace(c, 2000000, lv, at, [](double db) { return db == 0; });
 		(ar == 4 ? r.attack4 : r.attack3) = lv;
 		(ar == 4 ? r.attack4_samples : r.attack3_samples) = at.back();
+		int held = 0;
+		for (size_t i = 0; i + 1 < at.size(); i++)
+			held += (at[i + 1] - at[i]) >= 100;
+		(ar == 4 ? r.attack4_held : r.attack3_held) = held;
 	}
 	return r;
 }
@@ -499,11 +506,14 @@ static int report_range(int slot[9][2])
 		auto &ya = ar == 4 ? y.attack4 : y.attack3;
 		int ns = ar == 4 ? n.attack4_samples : n.attack3_samples;
 		int ys = ar == 4 ? y.attack4_samples : y.attack3_samples;
-		bool bad = na.size() != ya.size() || ns <= 0 || std::fabs(double(ys) / ns - 1) > 0.05;
+		int nh = ar == 4 ? n.attack4_held : n.attack3_held;
+		int yh = ar == 4 ? y.attack4_held : y.attack3_held;
+		// the held count may differ by one where a burst straddles the start
+		bool bad = na.size() != ya.size() || ns <= 0 || std::fabs(double(ys) / ns - 1) > 0.05 || std::abs(nh - yh) > 1;
 		for (size_t i = 0; !bad && i < na.size(); i++)
 			bad = std::fabs(na[i] - ya[i]) > 0.04;
-		snprintf(nb, sizeof(nb), "%d samples to 0 dB, %zu levels:", ns, na.size());
-		snprintf(yb, sizeof(yb), "%d samples to 0 dB, %zu levels:", ys, ya.size());
+		snprintf(nb, sizeof(nb), "%d samples to 0 dB, %d held, %zu levels:", ns, nh, na.size());
+		snprintf(yb, sizeof(yb), "%d samples to 0 dB, %d held, %zu levels:", ys, yh, ya.size());
 		row(ar == 4 ? "AR 4" : "AR 3", bad, nb + list_db(na, 14), yb + list_db(ya, 14));
 	}
 	printf("   %d of %d rows differ\n", differ, rows);
