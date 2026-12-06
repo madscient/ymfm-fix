@@ -8,9 +8,10 @@
 // fractional sub step, so its increment is not constant from sample to sample).
 // ymfm's increment is taken modulo 2^20 before the comparison.
 //
-// usage: opz_pg_cmp [ratio|fixed|all] [worst-N]
+// usage: opz_pg_cmp [ratio|fixed|kc|all] [worst-N]
 //   ratio: KC 0x0E 0x4A 0x7E, KF 0 and 32, MUL 0-15, FINE 0-15, DT1 = DT2 = 0
 //   fixed: FXR 0-7, FXF 0-15, FINE 0-15
+//   kc:    every KC, bits 1-0 of $30 0-3, $0A 00h and 04h; MUL 1, FINE 0 (#80 item 2)
 // For each mode prints how many settings give equal increments, how many are
 // within 0.1 %, the largest relative difference, the settings with MUL = 0 or
 // FXF = 0 and FINE >= 8 counted on their own (the case of #81), how many of the
@@ -122,11 +123,14 @@ struct setting
 {
 	bool fixed;
 	int kc, kf, mul, fine;   // fixed mode: mul = FXF, kf = FXR
+	int km = 0, reg0a = 0;   // bits 1-0 of $30, and $0A
 	std::string name() const
 	{
 		char b[64];
 		if (fixed)
 			snprintf(b, sizeof(b), "fixed FXR=%d FXF=%2d FINE=%2d", kf, mul, fine);
+		else if (km != 0 || reg0a != 0)
+			snprintf(b, sizeof(b), "kc KC=%02X $30.1-0=%d $0A=%02X", kc, km, reg0a);
 		else
 			snprintf(b, sizeof(b), "ratio KC=%02X KF=%2d MUL=%2d FINE=%2d", kc, kf, mul, fine);
 		return b;
@@ -141,12 +145,13 @@ static void program(Chip &chip, const setting &s)
 	// $15 bit 0 is 1 (the TX81Z sets it at power on); otherwise the write goes to
 	// DT1/MUL. ymfm does not look at $15.
 	chip.write(0x15, 0x01);
+	chip.write(0x0a, s.reg0a);
 	for (int ch = 0; ch < 8; ch++)
 	{
 		chip.write(0x28 + ch, s.fixed ? 0x4a : s.kc);
-		// bits 1-0 stay 0: with $15 bit 0 = 1 and $0A bit 2 = 0, YM2414-LLE adds
-		// them to the key code (upstream #80), which ymfm does not do
-		chip.write(0x30 + ch, (s.fixed ? 0 : s.kf) << 2);
+		// with $15 bit 0 = 1 and $0A bit 2 = 0, YM2414-LLE adds bits 1-0 to the key
+		// code (upstream #80 item 2); they are 0 except in the kc mode
+		chip.write(0x30 + ch, ((s.fixed ? 0 : s.kf) << 2) | s.km);
 	}
 	for (int op = 0; op < 32; op++)
 	{
@@ -241,6 +246,23 @@ int main(int argc, char *argv[])
 				for (int fine = 0; fine < 16; fine++)
 					rs.push_back(measure(l, { true, 0, fxr, fxf, fine }));
 		report("fixed", rs, worst);
+	}
+	if (mode == "kc" || mode == "all")
+	{
+		// every key code (the note codes 3, 7, 11 and 15 are not used) with each
+		// value of bits 1-0 of $30, with bit 2 of $0A clear and set; MUL 1, FINE 0
+		std::vector<result> rs;
+		for (int reg0a : { 0x00, 0x04 })
+			for (int km = 0; km < 4; km++)
+				for (int kc = 0; kc < 0x80; kc++)
+					if ((kc & 3) != 3)
+					{
+						setting s = { false, kc, 0, 1, 0 };
+						s.km = km;
+						s.reg0a = reg0a;
+						rs.push_back(measure(l, s));
+					}
+		report("kc", rs, worst);
 	}
 	return 0;
 }

@@ -43,6 +43,7 @@ TOOLS = {
     "rsopna_shim": (["adpcmb/rsopna_shim.cpp"], OPN, {}),
     "opz_pg_cmp": (["opz/pg_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opz_eg_cmp": (["opz/eg_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
+    "opz_out_cmp": (["opz/out_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opll_eg_cmp": (["opll/eg_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
     "y8950_read_cmp": (["adpcmb/y8950_read_cmp.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp"], {}),
     "adpcmb_save_cmp": (["adpcmb/save_cmp.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp"], {}),

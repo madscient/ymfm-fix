@@ -40,7 +40,8 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 | `adpcmb_save_cmp` | Y8950 と YM2608 で、音の途中で状態を保存し、そのまま先を描いた結果と、保存した状態に戻して描き直した結果を比べる。FM だけの音と、外部メモリからの ADPCM-B の再生の 2 通り。食い違いがあれば終了コード 1 | `plan.md` §1.6 の P |
 | `ym2608_eos` | YM2608 の ADPCM-B の 1 ブロックを再生し、EOS の時刻、外部の読み出し、出力に使われたニブルの数を数える | #40 |
 | `rsopna_shim` | hyano/opna-analyze の装置の側（`basic/rsopna.bas`）の代わりに ymfm の ym2608 を動かす | #40 |
-| `opz_pg_cmp` | YM2414 の 32 オペレータを同じ設定にして、YM2414-LLE の位相の増分（`pg_add`）と ymfm の位相の増分を整数で比べる。倍率のモード（KC・KF・MUL・FINE）と固定周波数のモード（FXR・FXF・FINE）を一通り。引数は `[ratio\|fixed\|all] [上位 N 件]`。1 回に約 2 分 | #81（`plan.md` §1.2 の A） |
+| `opz_pg_cmp` | YM2414 の 32 オペレータを同じ設定にして、YM2414-LLE の位相の増分（`pg_add`）と ymfm の位相の増分を整数で比べる。倍率のモード（KC・KF・MUL・FINE）と固定周波数のモード（FXR・FXF・FINE）を一通り。`kc`：全部の KC で、`$30` の bit1-0 を 0〜3、`$0A` を 00h と 04h にしたときの KC の動き。引数は `[ratio\|fixed\|kc\|all] [上位 N 件]`。`all` で 1 回に約 2 分 20 秒 | #81、#80 の 2（`plan.md` §1.2 の A・C） |
+| `opz_out_cmp` | YM2414 の出力の選び方を、`$20` の bit7、`$0A` の bit2、`$30` の bit0、`$30` を書いたときの `$15` の bit0 の 16 通りで、YM2414-LLE の左右の足し込み（`ac_add_r`・`ac_add_l`）と ymfm の出力 1・0 に並べる（R を出力 1 とする）。食い違いがあれば終了コード 1。1 秒かからない | #80 の 1（`plan.md` §1.2 の B） |
 | `opz_eg_cmp` | YM2414 のキーオンの後の EG を、YM2414-LLE の `eg_level_l`（12 ビットを 4 で割る）と ymfm の減衰量で並べる。無音からのキーオンと、リリースの途中の打ち直し。`reset`：AR 0 で 16 標本後の値、速さ 63 で 4 標本後の値、速さ 62 で 4 標本後にまだ 0 でないか。`attack`（参考）：AR 8〜30 で 0 に着くまでの標本数。`release`（参考）：RR 5〜15 で 0dB から 256 に着くまでの標本数。引数は `[-v]`。`reset` に食い違いがあれば終了コード 1。1 回に約 50 秒 | #80 の 3（`plan.md` §1.2 の E） |
 | `opll_eg_cmp` | YM2413 の EG を ymfm と Nuked-OPLL で並べる。`ksr`：DP と固定のリリースレート（RR 7・RS 5）に KSR が掛かるかを、同じ速さを音色で与えた対照と比べる（KSR 0・1、block 0・7）。`mod`：キーオフの後にモジュレータの EG が止まるか（チャンネル 0・8 と、リズムの BD・HH・TOM）。`rhythm`：リズムの HH・TOM がキーオフの後に下がる速さ（SUS なし・あり）。`range`：EG の刻みと平均の速さ、解放の終わりの値、SL 14・15 で止まる深さ、アタックの値の並びと 0dB に着くまでの標本数。引数は `[ksr\|mod\|rhythm\|range\|all]`。食い違いがあれば終了コード 1（`range` は K を直すまで食い違う）。1 回に十数秒 | #78、#68（`plan.md` §1.4 の I・J・J2・K） |
 
