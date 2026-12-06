@@ -73,6 +73,47 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 |---|---|
 | `gcc_warnings.sh` | ymfm の翻訳単位を 1 つずつ（ホストのコード無しで）`-Wall` で組み、範囲外の警告と C++17 の拡張の警告を並べる。`CXX` で GCC・Clang を選ぶ（#60、#72） |
 
+## TX81Z のファームを MAME で走らせる（`tx81z/`）
+
+YM2414 のキーオンと EG の割り込み（#20、#54。`plan.md` §1.2 の D、§4.5）を、TX81Z のファームで確かめる道具。MAME の
+TX81Z のドライバを、確かめたい版の ymfm で組み、MIDI で音を送って、YM2414 への書き込みと音を記録する。
+
+要るもの：MAME のソースのクローン（Linux の SDL 版を組める環境。パッケージは MAME の
+`docs/source/initialsetup/compilingmame.rst`）と、TX81Z のファームの像（MAME の tx81z の romset に当たるもの）。どちらも
+このリポジトリには入れない。MAME は GPL なので、MAME のコードもデータも写さない（ROM の名前と CRC は、`mkromset.py` が
+実行時に `-listroms` で引く）。
+
+```sh
+T=doc/fork/tests/tx81z
+git clone --depth 1 file://<MAME のクローン> <作業用の MAME>        # 組む木は ymfm が上書きされるので複製にする
+REGENIE=1 sh $T/build_mame.sh <作業用の MAME> <上流の ymfm の src> <a>/tx81z   # 初回は MAME 全体で数十分
+sh $T/build_mame.sh <作業用の MAME> src <b>/tx81z                           # 2 回目からは ymfm だけ組み直す
+python3 $T/mkromset.py <a>/tx81z <rompath> <ファームの像か、そのフォルダ>
+sh $T/run.sh <a>/tx81z <rompath> <run-a>
+sh $T/run.sh <b>/tx81z <rompath> <run-b>
+python3 $T/judge.py <run-a> <run-b>
+```
+
+| ファイル | 役割 |
+|---|---|
+| `build_mame.sh` | MAME の木の `3rdparty/ymfm/src` に ymfm の src を写し、`SUBTARGET=tx81z` で組んで実行物を写す（Qt のデバッガは外す） |
+| `mkromset.py` | ファームの像（.bin か zip の中身。名前は問わず CRC で見分ける）から `tx81z.zip` を作る。HD44780 の文字 ROM が無ければ 0 で埋めたものを置く（LCD の表示にしか効かない。MAME はチェックサム違いを警告する） |
+| `mkmidi.py` | 試験の MIDI ファイル。1 音ずつ 4 つ、4 音の和音、速い連打 12 回（チャンネル 1）。MAME の midiin は MIDI ファイルを起動の 10 秒後から流し、記録した回ではファイルの半分の速さで流した（ファイルの t 秒は起動から約 10 + 2t 秒） |
+| `opzlog.lua` | MAME の autoboot の script。YM2414 への書き込み、変わったときのステータス、MIDI の受信、LCD への書き込み、パネルの操作を `opzlog.txt` に書く |
+| `panel.lua`・`panel_cfg.lua` | パネルのボタンを時刻表どおりに押す。NVRAM が空の TX81Z は、ユーティリティのモード、マスターボリューム 0、空の音色（TL が全部 FFh）で起きるので、マスターボリュームを上げ、「Init Voice?」で音色を初期化する |
+| `run.sh` | ファーム v1.6 を窓も音の出力も無しで走らせ、`opzlog.txt` と `out.wav` を残す。`-sound none` では録った音が 0 になるので、SDL の dummy の出口で `-sound sdl` にする。前の回の NVRAM は消す |
+| `judge.py` | 回ごとに、オペレータのビット付きの `$08`、`$14`、ステータスの bit5 を数え、キーオンの要求（`$20`〜`$27` に bit6）ごとに、割り込みの中の `$08` でのキーオンまでの時間、音の立ち上がり、300ms の左右の大きさを並べる |
+| `lcd.py` | `opzlog.txt` から LCD の 2 行の表示を組み立てる |
+| `fwscan.py` | 各版のファームで、IRQ1 の処理の命令の並び（ステータスの bit5、bit4-2 のチャンネル、`$08` への `$78`\|ch、`$14` への 40h）を探す |
+
+確かめたこと（2026-12-07、MAME master `a7ae6bd`、Linux の GCC 15.2、ファーム v1.6。`plan.md` §7）：
+
+- 上流の ymfm（`81aec25`）では、オペレータのビット付きの `$08` は 0 回、ステータスの bit5 も 0 回で、ファームの割り込みの処理は
+  走らない。D の枝（`ce26054`）と `main` では、キーオンの要求 20 回すべてで割り込みの処理が `$08` でキーオンし、上流と 0.2dB 以内の
+  大きさで鳴る
+- このリポジトリに置いた版の道具で、romset、組み直し（ymfm の 9 ファイルだけ、実行物は前と同じ）、上流と D の走行と判定を
+  通しで走らせ、同じ数字が出た
+
 ## 移したときに確かめたこと
 
 2026-12-01、評価のときの道具をここへ移したときに、評価と同じ結果が出ることを見た（**確認済み**：Visual Studio 18 の MSVC で
