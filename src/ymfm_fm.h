@@ -115,6 +115,7 @@ public:
 	//        bool EG_HAS_REVERB: True if the chip has a faux reverb envelope stage (OPQ/OPZ)
 	//           bool EG_HAS_SSG: True if the chip has SSG envelope support (OPN)
 	//              bool EG_7BIT: True if the envelope has 7 bits of 0.375dB and is cut off near 48dB (OPLL)
+	//   bool EG_HAS_KEYON_RESET: True if a key on starts the attack from 0x280 unless the attack rate is 63 (OPZ)
 	//      bool MODULATOR_DELAY: True if the modulator is delayed by 1 sample (OPL pre-OPL3)
 	//
 	static constexpr bool DYNAMIC_OPS = false;
@@ -122,6 +123,7 @@ public:
 	static constexpr bool EG_HAS_REVERB = false;
 	static constexpr bool EG_HAS_SSG = false;
 	static constexpr bool EG_7BIT = false;
+	static constexpr bool EG_HAS_KEYON_RESET = false;
 	static constexpr bool MODULATOR_DELAY = false;
 
 	// system-wide register defaults
@@ -179,7 +181,7 @@ class fm_operator
 	static constexpr uint32_t EG_DEPRESS_END = RegisterType::EG_7BIT ? 0x1f0 : 0x200;
 
 	// attack rates from this value up reach 0 at once on key on
-	static constexpr uint32_t EG_ATTACK_INSTANT = RegisterType::EG_7BIT ? 60 : 62;
+	static constexpr uint32_t EG_ATTACK_INSTANT = RegisterType::EG_7BIT ? 60 : (RegisterType::EG_HAS_KEYON_RESET ? 63 : 62);
 
 public:
 	// constructor
