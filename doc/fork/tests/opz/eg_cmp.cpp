@@ -16,6 +16,8 @@
 //   Exit code 1 if any of these differs.
 // attack: for reference, AR 8 to 30 from silence; the samples from the key on until
 //   the level reaches 0, and ymfm / YM2414-LLE.
+// release: for reference, RR 5 to 15 after a key off at 0 dB (AR 31, held 50 ms); the
+//   samples from the key off until the level reaches 256, and ymfm / YM2414-LLE.
 // -v also prints both envelopes from 2 samples before to 24 samples after the key on.
 //
 // Levels are ymfm's attenuation units (10 bits, 0.09375 dB). YM2414-LLE's envelope is
@@ -209,6 +211,34 @@ static run play(int ar, int kc, bool rekey, double seconds)
 	return { l.levels, y.levels, on };
 }
 
+// key on with AR 31, key off after 50 ms with the given RR; returns both envelopes
+// and the sample of the key off
+static run play_release(int rr, int kc, double seconds)
+{
+	const size_t T_FIRST = 64;
+	const size_t T_OFF = T_FIRST + size_t(0.050 * RATE);
+	lle_side l;
+	ymfm_side y;
+	for (const reg &w : setup(31, kc, rr))
+	{
+		l.write(w.r, w.v);
+		y.write(w.r, w.v);
+	}
+	l.levels.clear();
+	l.run_to(T_FIRST);
+	y.run_to(T_FIRST);
+	l.key(true);
+	y.key(true, rr);
+	l.run_to(T_OFF);
+	y.run_to(T_OFF);
+	l.key(false);
+	y.key(false, rr);
+	size_t end = T_OFF + size_t(seconds * RATE);
+	l.run_to(end);
+	y.run_to(end);
+	return { l.levels, y.levels, T_OFF };
+}
+
 static void dump(const run &r)
 {
 	printf("      from 2 samples before the key on, LLE/ymfm:");
@@ -265,6 +295,20 @@ int main(int argc, char *argv[])
 		printf("  AR %2d KC 4A: LLE %6d  ymfm %6d  ymfm/LLE %.3f\n", ar, a, b, a > 0 ? double(b) / a : 0.0);
 		if (verbose)
 			dump(r);
+	}
+
+	printf("== release from 0 dB, for reference: samples from the key off to level 256\n");
+	for (int rr : { 5, 7, 9, 11, 13, 15 })
+	{
+		run r = play_release(rr, 0x4a, rr == 5 ? 6.0 : rr == 7 ? 3.0 : 1.0);
+		auto reach = [&](const std::vector<int> &lv) {
+			for (size_t i = r.on; i < lv.size(); i++)
+				if (lv[i] >= 256)
+					return int(i - r.on);
+			return -1;
+		};
+		int a = reach(r.lle), b = reach(r.ymfm);
+		printf("  RR %2d KC 4A: LLE %6d  ymfm %6d  ymfm/LLE %.3f\n", rr, a, b, a > 0 ? double(b) / a : 0.0);
 	}
 	return bad ? 1 : 0;
 }
