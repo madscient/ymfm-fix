@@ -26,10 +26,12 @@
 // Channel 0 gets the same settings on all four operators. YM2414-LLE keys on one
 // operator only, so that the lowest value of eg_level_l (which holds one slot at a
 // time) over a sample period is that operator's: the other slots stay at 4095.
-// ymfm keys on all four with bit 6 of $20, and operator 0 is read. YM2414-LLE needs
-// only the $08 write to key on and off; ymfm restores $E0-$FF from its preset memory
-// on a $08 write, so it gets $08, $E0-$FF of the channel and $20. Both chips get the
-// key on at the same sample; YM2414-LLE's write takes effect about 2 samples later.
+// ymfm keys on all four, and operator 0 is read. YM2414-LLE needs only the $08 write
+// to key on and off. ymfm gets $08, $E0-$FF of the channel and $20 with bit 6, so the
+// tool also runs on an ymfm without the fix of upstream issue #20, which keys on with
+// bit 6 of $20 and restores $E0-$FF from a preset memory on a $08 write. Both chips
+// get the key on at the same sample; YM2414-LLE's write takes effect about 2 samples
+// later.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
