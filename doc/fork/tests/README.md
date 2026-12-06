@@ -54,6 +54,7 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 | `sweep9.py` | #9 の合成の列で、キーオフからキーオンまでの間隔と開始のずれを掃引する |
 | `sweep_events.py` | 1 本の書き込み列を開始のずれを変えて走らせ、`events.py` の要約を並べる（#49） |
 | `inv50.py` | #50 の記録で、書き換えの前後に反転が食い違うサンプルの割合を出す |
+| `gen_modes.py` | SSG-EG の 1 つのモード（と、鳴っている途中の書き換え）を CH1 の S4 で鳴らす書き込み列を作る。`ssgeg_eg_cmp` の S4 の行で、ymfm と Nuked-OPN2 の実効の減衰量が食い違う標本を数える（L・Q、`plan.md` §1.6） |
 | `tl2writes.py` | FMEngineTest の実チップの試験のパッチの時刻表（`dev/hwtest/opzref/timeline.py` の出力）を `ssgeg_eg_cmp` の入力に直す。`ssgeg_eg_cmp` の WAV（`_ymfm.wav`・`_nuked.wav`）で、FMEngineTest の判定の道具の判別力を見る。書き込みの間隔は 32 周期（2 周期では Nuked-OPN2 が鳴らなかった） |
 
 `adpcmb/` の補助（Python）：
