@@ -7,7 +7,6 @@
 >
 > Differences from upstream:
 >
-> * Includes upstream pull request [#40](https://github.com/aaronsgiles/ymfm/pull/40) (improvements to the ADPCM-B implementation), not yet merged upstream.
 > * Includes upstream pull request [#82](https://github.com/aaronsgiles/ymfm/pull/82) (YM2612 data writes go to the bank chosen by the address write), not yet merged upstream.
 > * YM2414 (OPZ): FINE is added to the multiple and to the fixed frequency instead of being ORed in ([#81](https://github.com/aaronsgiles/ymfm/issues/81)), and fixed frequency mode plays at the programmed frequency (upstream plays it about 1024 times too low). In ratio mode only 20 bits of FINE × frequency are kept, so a large FINE at the top of the range wraps and plays low. These follow the phase generator of [YM2414-LLE](https://github.com/nukeykt/YM2414-LLE); the wrap was checked on a real YM2414. Offered upstream as pull request [#90](https://github.com/aaronsgiles/ymfm/pull/90).
 > * YM2414 (OPZ): a key on starts the attack from 60 dB unless the attack rate is 63, so a re-key during the release drops about 40 dB, as on the real chip; only rate 63 reaches 0 dB at once ([#80](https://github.com/aaronsgiles/ymfm/issues/80) item 3). This follows the envelope generator of YM2414-LLE; the drop at a re-key was checked on a real YM2414. Offered upstream as pull request [#91](https://github.com/aaronsgiles/ymfm/pull/91).

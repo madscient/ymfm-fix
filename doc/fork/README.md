@@ -26,7 +26,7 @@
 | `README.md` | 上流の表紙。ymfm を組み込む開発者向けの説明（対応チップ、使い方、精度の方針） | 冒頭に、フォークである旨と上流との違いを足した。それ以外は上流のまま |
 | `GeneralInfo.md` | FM 音源の系統と仕組みの一般的な解説 | 情報リソース。触らない |
 | `LICENSE` | BSD-3-Clause | 触らない |
-| `examples/` | 使用例（`buildall`、`vgmrender`）。`adpcmtest` は取り込んだ上流の PR #40 のもので、hyano/opna-analyze の実機の試験を ymfm で走らせる | 触らない |
+| `examples/` | 使用例（`buildall`、`vgmrender`）。`adpcmtest` は上流の PR #40 で入ったもので、hyano/opna-analyze の実機の試験を ymfm で走らせる | 触らない |
 
 ## 上流との関係
 
@@ -78,15 +78,16 @@ git merge upstream/main
 
 `main` に取り込んだ上流の PR（2026-11-30）：
 
-| PR | head | 評価 |
-|---|---|---|
-| [#40](https://github.com/aaronsgiles/ymfm/pull/40) ADPCM-B の改修 | `37d0112` | `upstream-review.md` の #40 |
-| [#82](https://github.com/aaronsgiles/ymfm/pull/82) YM2612 のデータポートとバンク | `791a191` | `upstream-review.md` の #82 |
+| PR | head | 評価 | 上流 |
+|---|---|---|---|
+| [#40](https://github.com/aaronsgiles/ymfm/pull/40) ADPCM-B の改修 | `37d0112` | `upstream-review.md` の #40 | 取り込み済み（`e57300f`。`main` に入れた） |
+| [#82](https://github.com/aaronsgiles/ymfm/pull/82) YM2612 のデータポートとバンク | `791a191` | `upstream-review.md` の #82 | まだ |
 
-上流がこれらを取り込んだら、ルートの `README.md` の冒頭の「Differences from upstream」から外す。
+上流がこれらを取り込んだら、`upstream/main` を `main` にマージで入れ、ルートの `README.md` の冒頭の「Differences from upstream」から外す。
 
 上流の PR の head をマージで入れておくと、上流がその PR をマージコミットで取り込んだときは同じコミットなので
-追従で重ならない。squash やリベースで取り込まれたときは、別のコミットとして重なる。
+追従で重ならない。squash やリベースで取り込まれたときは別のコミットになるが、中身が同じなら、`upstream/main` を入れても木は
+変わらない（#40 で確かめた。`plan.md` §7 の 2026-12-07）。
 
 ## 参照実装と資料
 
