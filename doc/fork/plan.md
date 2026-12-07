@@ -78,13 +78,16 @@
   （**確認済み（読解）**：上流の `ym2612::write_data()`・`write_data_hi()`）。まだ開いているのは #87・#90〜#94
 - 2026-12-08：利用者が push と文面を了承し（「1,2 ok」）、G・H を [#95](https://github.com/aaronsgiles/ymfm/pull/95) として出した
   （3 コミット）。今の上流（`3057ed7`）に重ねた木でも、ADPCM-B の道具はすべて通り、FM のチップで変わるのは Y8950 だけ（**確認済み**）
+- 2026-12-08：利用者の了承（「1,2 ok」）で、`upstream/main`（`3057ed7`）を `main` に入れた（`7e49ce1`）。`ymfm_opn.cpp` の衝突は上流の
+  側を採り、このファイルは上流と同じになった。ルートの `README.md` から、取り込まれた #82・#83/#84・#85・#88 の行と #89 の部分を外した。
+  取り込みの前（`cf03869`）と後で、`opn2_port_cmp`・`opll_eg_cmp`・`y8950_read_cmp`・`adpcmb_save_cmp`・`adpcmb_rom_ram_check`・
+  `y8950_64k_check`・`outputs_check`・`opz_out_cmp`・`opz_irq_cmp`・`fm_hash` の出力が同じで、MSVC・GCC の警告も同じ（**確認済み**）
 - 次の一手：
   - 上流の反応を見る：PR #87・#90・#91・#92・#93・#94・#95 と、PR #75・#69 へのコメント。取り込まれたら、ルートの
     `README.md` の冒頭の「Differences from upstream」から外す
   - E2（§1.2、OPZ のアタックの速さ）：今は見送る（§6）。OPZ を共有の FM エンジンから分けるか（§4.10）と一緒に扱う
   - D：上流への PR #94 の反応を見る
-  - 上流の `3057ed7` を `main` に入れるか（`ymfm_opn.cpp` の衝突は上流の側を採る）。入れたら、ルートの `README.md` から取り込まれた
-    PR の行を外す
+  - YMEngine の側：上流に入った PR と、`main` の G・H の「入ったら」（§5）
 
 ## §1 我々が上流に出した issue の修正計画
 
@@ -520,6 +523,10 @@ YMEngine の `doc/UPSTREAM.md`（我々が出した issue の正本）を読む�
   `adpcm_b_rom_ram()` に置き換えられる。置き換えて `memory_map_test` と `c_api_test` を走らせるのは YMEngine の側
 - G：Y8950 で `$08` の bit1 を立てると、番地の刻みが 32 バイトから 4 バイトになり、開始・終了番地は 64Kbit DRAM の番地に詰められる。
   UPSTREAM.md は `memory_map_test` の route は刻みに依らないと見ている（UPSTREAM.md の側の未検証の見立て）
+
+2026-12-08、上流が #82・#83・#84・#85・#86・#88・#89 を取り込んだ（`3057ed7`）。YMEngine が `extern/ymfm` を上流に向けていても、
+これらの「入ったら」（UPSTREAM.md の各節）が当てはまるようになった。中身はこのフォークの `main` が先に持っていたものと同じ
+（#82 は書き方だけ違う。§0 の 2026-12-08）
 
 ## §6 見送り
 

@@ -81,7 +81,7 @@ git merge upstream/main
 | PR | head | 評価 | 上流 |
 |---|---|---|---|
 | [#40](https://github.com/aaronsgiles/ymfm/pull/40) ADPCM-B の改修 | `37d0112` | `upstream-review.md` の #40 | 取り込み済み（`e57300f`。`main` に入れた） |
-| [#82](https://github.com/aaronsgiles/ymfm/pull/82) YM2612 のデータポートとバンク | `791a191` | `upstream-review.md` の #82 | まだ |
+| [#82](https://github.com/aaronsgiles/ymfm/pull/82) YM2612 のデータポートとバンク | `791a191` | `upstream-review.md` の #82 | 取り込み済み（`2255753`。取り込んだのは作者が手直しした後の版 `587bfdf` で、`main` に入れるとき衝突を上流の側で解いた） |
 
 上流がこれらを取り込んだら、`upstream/main` を `main` にマージで入れ、ルートの `README.md` の冒頭の「Differences from upstream」から外す。
 
