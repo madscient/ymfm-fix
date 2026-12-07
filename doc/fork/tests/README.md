@@ -39,6 +39,7 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 | `fm_hash` | FM のチップ 15 種（OPM・OPN 系・OPL 系・YMF289B・OPZ・OPLL 系）に、決まった乱数の書き込み列を流し、出力全体のハッシュをチップごとに出す。共有のコードを変えたとき、ほかのチップが変わっていないことを、版どうしの出力の突き合わせで見る。出力は CRLF なので、行を比べる前に CR を落とす | K（`plan.md` §1.4） |
 | `adpcmb_save_cmp` | Y8950 と YM2608 で、音の途中で状態を保存し、そのまま先を描いた結果と、保存した状態に戻して描き直した結果を比べる。FM だけの音と、外部メモリからの ADPCM-B の再生の 2 通り。食い違いがあれば終了コード 1 | `plan.md` §1.6 の P |
 | `adpcmb_rom_ram_check` | YM2608（RAM・ROM）と Y8950（RAM・ROM・64K）で、外部メモリからの再生と CPU からの書き込みを行い、`ymfm_external_read()`・`ymfm_external_write()` の中で呼んだ `adpcm_b_rom_ram()` がレジスタの ROM/RAM のビットのとおりかと、読まれた番地の範囲を出す。食い違いがあれば終了コード 1。`adpcm_b_rom_ram()` の無い ymfm では組めない | #76 の 1（`plan.md` §1.3 の H） |
+| `y8950_64k_check` | Y8950 を `$08` = 02（64Kbit DRAM）で外部メモリから鳴らし、ymfm が読む番地の並びを、実チップで測った数え方（開始番地はマニュアルの表のとおり RAS・CAS に入り、RAS は 9 ビットで数え、CAS は RAS A0〜A7 が一周するたびに進む）から作った 64Kbit DRAM の番地と比べる。4 つの場面のうち、CAS A7 から次の DRAM へ進む場面は測っていないので、判定から外して出す。読むバイト数は ymfm の終わりの判定による（測っていない）。食い違いがあれば終了コード 1 | #76 の 2（`plan.md` §1.3 の G） |
 | `ym2608_eos` | YM2608 の ADPCM-B の 1 ブロックを再生し、EOS の時刻、外部の読み出し、出力に使われたニブルの数を数える | #40 |
 | `rsopna_shim` | hyano/opna-analyze の装置の側（`basic/rsopna.bas`）の代わりに ymfm の ym2608 を動かす | #40 |
 | `opz_pg_cmp` | YM2414 の 32 オペレータを同じ設定にして、YM2414-LLE の位相の増分（`pg_add`）と ymfm の位相の増分を整数で比べる。倍率のモード（KC・KF・MUL・FINE）と固定周波数のモード（FXR・FXF・FINE）を一通り。`kc`：全部の KC で、`$30` の bit1-0 を 0〜3、`$0A` を 00h と 04h にしたときの KC の動き。引数は `[ratio\|fixed\|kc\|all] [上位 N 件]`。`all` で 1 回に約 2 分 20 秒 | #81、#80 の 2（`plan.md` §1.2 の A・C） |

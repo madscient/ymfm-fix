@@ -49,6 +49,7 @@ TOOLS = {
     "y8950_read_cmp": (["adpcmb/y8950_read_cmp.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp"], {}),
     "adpcmb_save_cmp": (["adpcmb/save_cmp.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp"], {}),
     "adpcmb_rom_ram_check": (["adpcmb/rom_ram_check.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp"], {}),
+    "y8950_64k_check": (["adpcmb/y8950_64k_check.cpp"], OPL, {}),
     "outputs_check": (["regress/outputs_check.cpp"], [], {}),
     "fm_hash": (["regress/fm_hash.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp", "ymfm_opm.cpp", "ymfm_opz.cpp", "ymfm_misc.cpp"], {}),
 }
