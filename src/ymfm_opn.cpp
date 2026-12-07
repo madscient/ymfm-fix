@@ -2296,17 +2296,10 @@ void ym2612::write_address(uint8_t data)
 
 void ym2612::write_data(uint8_t data)
 {
+	// 100-1FF: the same as a write to the upper data register
 	if (bitfield(m_address, 8))
 	{
-		// 100-12F: no such registers
-		if ((m_address & 0xff) < 0x30)
-			return;
-
-		// 130-1FF: write to FM
-		m_fm.write(m_address, data);
-
-		// mark busy for a bit
-		m_fm.intf().ymfm_set_busy_end(32 * m_fm.clock_prescale());
+		write_data_hi(data);
 		return;
 	}
 
