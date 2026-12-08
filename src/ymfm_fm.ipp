@@ -551,11 +551,10 @@ void fm_operator<RegisterType>::start_attack(bool is_restart)
 	// the attack, as in nukeykt's YM2414-LLE (the drop at a re-key during the
 	// release was measured on a real YM2414)
 	if (RegisterType::EG_HAS_KEYON_RESET)
-		m_env_attenuation = (m_cache.eg_rate[EG_ATTACK] >= EG_ATTACK_INSTANT) ? 0 : 0x280;
+		m_env_attenuation = (m_cache.eg_rate[EG_ATTACK] >= 63) ? 0 : 0x280;
 
-	// if the attack rate >= 62 (60 for a 7-bit envelope) then immediately go to
-	// max attenuation
-	else if (m_cache.eg_rate[EG_ATTACK] >= EG_ATTACK_INSTANT)
+	// if the attack rate >= 62 then immediately go to max attenuation
+	else if (m_cache.eg_rate[EG_ATTACK] >= 62)
 		m_env_attenuation = 0;
 }
 
@@ -604,7 +603,7 @@ void fm_operator<RegisterType>::clock_keystate(uint32_t keystate)
 		{
 			// OPLL has a DP ("depress"?) state to bring the volume
 			// down before starting the attack
-			if (RegisterType::EG_HAS_DEPRESS && m_env_attenuation < EG_DEPRESS_END)
+			if (RegisterType::EG_HAS_DEPRESS && m_env_attenuation < 0x200)
 				m_env_state = EG_DEPRESS;
 			else
 				start_attack();
@@ -721,7 +720,7 @@ void fm_operator<RegisterType>::clock_envelope(uint32_t env_counter)
 		// specially); nukeykt confirms this happens on OPM, OPN, OPL/OPLL
 		// at least so assuming it is true for everyone; OPZ attacks at 62
 		// as well, only 63 being the maximum (YM2414-LLE)
-		if (rate < EG_ATTACK_INSTANT)
+		if (rate < (RegisterType::EG_HAS_KEYON_RESET ? 63u : 62u))
 			m_env_attenuation += (~m_env_attenuation * increment) >> 4;
 	}
 
