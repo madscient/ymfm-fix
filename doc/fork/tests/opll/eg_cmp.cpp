@@ -1,7 +1,7 @@
 // YM2413 envelope generator, ymfm vs Nuked-OPLL (upstream issue #78 items 3 and 4,
 // and #68).
 //
-// usage: opll_eg_cmp [ksr|mod|rhythm|range|all]
+// usage: opll_eg_cmp [ksr|mod|rhythm|range|attack|all]
 //   ksr: KSR on the DP rate and the fixed release rates. Carrier of channel 0, user
 //        instrument, AR 15. Each fixed rate is run next to a control that reaches the
 //        same nominal rate through the instrument data:
@@ -25,6 +25,10 @@
 //          bottom: RR 4 after key off; the last levels before the envelope ends
 //          SL:     DR 4 held with SL 14 and SL 15; where the decay stops
 //          attack: AR 4 and AR 3 from silence; the number of levels and the first ones
+//   attack: reference only, not counted in the exit code. The attack from silence at
+//        rates 44 to 59 (AR 11 to 14, KSR 0 and 1, block 0 to 7, F-number 290; rates
+//        from 60 up reach 0 dB at once), compared sample by sample from the first
+//        sample that leaves silence until 0 dB.
 //
 // The envelope is in dB: ymfm's attenuation is 10 bits of 0.09375 dB, Nuked-OPLL's
 // eg_level 7 bits of 0.375 dB. The 12-36 dB window stays inside both ranges, and
@@ -520,6 +524,103 @@ static int report_range(int slot[9][2])
 	return differ;
 }
 
+// attack sample by sample: levels from the first sample that leaves silence until 0 dB
+template<class Chip>
+static std::vector<double> attack_trace(Chip &c)
+{
+	std::vector<double> lv;
+	double silent = c.eg_db(0, 1);
+	int t = 0;
+	for (; t < 200000 && c.eg_db(0, 1) == silent; t++)
+		c.samples(1);
+	for (; t < 200000; t++)
+	{
+		double db = c.eg_db(0, 1);
+		lv.push_back(db);
+		if (db == 0)
+			break;
+		c.samples(1);
+	}
+	return lv;
+}
+
+// carrier of channel 0 alone (modulator AR 0, TL 63), AR `ar`, DR 0, F-number 290
+template<class Chip>
+static void program_attack(Chip &c, int ar, int ksr)
+{
+	c.write(0x00, 0x21);
+	c.write(0x01, 0x21 | (ksr << 4));             // carrier EGT 1, MUL 1
+	c.write(0x02, 0x3f);
+	c.write(0x03, 0x00);
+	c.write(0x04, 0x00);
+	c.write(0x05, ar << 4);
+	c.write(0x06, 0x00);
+	c.write(0x07, 0x00);
+	c.write(0x30, 0x00);
+	c.write(0x10, 0x22);
+}
+
+static int count_mismatch(const std::vector<double> &a, const std::vector<double> &b)
+{
+	int bad = 0;
+	for (size_t i = 0; i < std::max(a.size(), b.size()); i++)
+		bad += (i < a.size() ? a[i] : 0) != (i < b.size() ? b[i] : 0);
+	return bad;
+}
+
+// The two count their envelope clocks from different points, so ymfm is keyed on
+// 0 to 31 samples after the reset and the delay with the fewest mismatched samples
+// is kept; 32 samples cover the counter bits that these rates look at. Nuked-OPLL
+// is keyed on without the samples that write() adds after the data, so that a fast
+// attack does not leave silence before the trace starts.
+static int report_attack(int slot[9][2])
+{
+	printf("== attack (reference, not counted in the exit code): from silence to 0 dB sample by sample,\n");
+	printf("   carrier of channel 0, F-number 290, rates 44 to 59\n");
+	printf("   AR KSR blk rate | Nuked samples | ymfm samples delay | mismatched samples\n");
+	int differ = 0, rows = 0;
+	for (int ar = 11; ar <= 14; ar++)
+		for (int ksr = 0; ksr <= 1; ksr++)
+			for (int block = 0; block <= 7; block++)
+			{
+				int rks = ksr ? (block << 1) | 1 : block >> 1;
+				int rate = ar * 4 + rks;
+				if (rate >= 60)
+					continue;
+				int keyon = 0x10 | (block << 1) | 1;
+				nuked_side n;
+				memcpy(n.slot, slot, sizeof(n.slot));
+				program_attack(n, ar, ksr);
+				OPLL_Write(&n.c, 0, 0x20);
+				n.samples(1);
+				OPLL_Write(&n.c, 1, uint8_t(keyon));
+				std::vector<double> nl = attack_trace(n);
+				int best = -1, best_delay = 0;
+				size_t best_len = 0;
+				for (int delay = 0; delay < 32; delay++)
+				{
+					ymfm_side y;
+					program_attack(y, ar, ksr);
+					y.samples(delay);
+					y.write(0x20, keyon);
+					std::vector<double> yl = attack_trace(y);
+					int bad = count_mismatch(nl, yl);
+					if (best < 0 || bad < best)
+					{
+						best = bad;
+						best_delay = delay;
+						best_len = yl.size();
+					}
+				}
+				differ += best != 0;
+				rows++;
+				printf("   %2d %3d %3d %4d | %13zu | %12zu %5d | %18d%s\n", ar, ksr, block, rate, nl.size() - 1, best_len - 1,
+					best_delay, best, best ? "  differs" : "");
+			}
+	printf("   %d of %d rows differ\n", differ, rows);
+	return differ;
+}
+
 static const char *verdict(double change) { return change == 0 ? "holds" : "releases"; }
 
 static int report_mod(int slot[9][2])
@@ -580,5 +681,7 @@ int main(int argc, char *argv[])
 		differ += report_rhythm(slot);
 	if (mode == "range" || mode == "all")
 		differ += report_range(slot);
+	if (mode == "attack" || mode == "all")
+		report_attack(slot);
 	return differ ? 1 : 0;
 }
