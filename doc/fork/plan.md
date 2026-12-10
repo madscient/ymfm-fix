@@ -139,9 +139,22 @@
 - 2026-12-09：利用者の了承（「1 ok、2 は曲なしで」）で、`fix/opll-eg-7bit`（`f6f9e5f`）と `main`（`f28371b` まで）を push し、#87 に
   返事を出した（2026-12-09 14:55 UTC）。PR の先頭は `f6f9e5f`、6 コミット。上流から読み戻した返事は案と同じ（**確認済み**：API で
   読んで比べた。2083 字）
+- 2026-12-10：上流の反応を見た（**確認済み（読解）**：API と `git fetch upstream`。上流の `main` は `7c14828`）。中身は §7 の
+  「#87 の取り込みと、上流の書き直し」：
+  - #87 は 2026-12-09 23:58 UTC に 1 コミットにまとめて取り込まれた（`66eaf68`）。4 度目の返事の後にコメントは無い。その後、作者が
+    `7c14828` で OPLL の EG を書き直した。`66eaf68` と `7c14828` で `opll_eg_cmp all` と `fm_hash`（15 チップ）の出力が同じ（**確認済み**）
+  - #75 は 2026-12-09 15:59 UTC に取り込まれ（`3204050`）、issue #72 が閉じた
+  - #92：作者が変更を求めた（2026-12-10 02:42 UTC、CHANGES_REQUESTED）。1 件だけで、書き方の指摘：`ssg_inverted()` は短いので
+    クラスの定義の中に書け
+  - #91：`7c14828` が足した `EG_ATTACK_FULL` と同じ行に手を入れているので、今の上流と衝突する。#90・#92〜#95 は衝突しない
+    （**確認済み**：`git merge-tree`）
+  - `main` に `upstream/main` を入れると、`ymfm_fm.h`・`ymfm_fm.ipp`・`ymfm_opl.cpp`・`ymfm_opl.h` で衝突する（下見）
+  - issue #78 の 4 項目は #83・#84・#87 ですべて上流に入ったが、issue は開いたまま
+  - #69・#90・#93・#94・#95 と issue #20・#54・#76・#80・#81：反応なし
 - 次の一手：
-  - #87：作者の反応を見る。`clock_keystate()` の特殊化に移す形を作者が選んだら、§7 の「#87 の 4 度目のレビュー」の版（出力は同じ）で作る
-  - 上流の反応を見る：PR #87・#90・#91・#92・#93・#94・#95 と、PR #75・#69 へのコメント。取り込まれたら、ルートの
+  - #92 の書き方の指摘を直す、#91 の衝突を解く、`main` に `upstream/main` を入れてルートの `README.md` から #87・#72 の行を外す、
+    issue #78 を閉じるか。どれも利用者の判断を待つ
+  - 上流の反応を見る：PR #90・#91・#92・#93・#94・#95 と、PR #69 へのコメント。取り込まれたら、ルートの
     `README.md` の冒頭の「Differences from upstream」から外す
   - E2（§1.2、OPZ のアタックの速さ）：今は見送る（§6）。OPZ を共有の FM エンジンから分けるか（§4.10）と一緒に扱う
   - D：上流への PR #94 の反応を見る
@@ -836,6 +849,36 @@ YMEngine の `doc/UPSTREAM.md`（我々が出した issue の正本）を読む�
 - PR の文面を、主張ごとの根拠（読解・実測・模型）を添えて見せ、利用者の了承（「pushして、そのまま出していいよ」）を得て `main` と
   `fix/opll-eg-7bit` を push し、#87 を出した。上流から読み戻した本文は案と同じで、2 コミット・4 ファイル。#78 は 4 項目とも
   PR が出た（I は #83、J は #84、K は #87）ので、本文は "Addresses items 1 and 2 of #78" にした
+
+### 2026-12-10 #87 の取り込みと、上流の書き直し（`7c14828`）
+
+- #87 は 2026-12-09 23:58 UTC に 1 コミットにまとめて取り込まれた（`66eaf68`、PR の先頭は `f6f9e5f`）。直前に #75 が取り込まれている
+  （`3204050`）
+- 作者の `7c14828`（2026-12-10 03:17 UTC、"Clean up recent OPLL-related changes to make more sense."）の中身（**確認済み（読解）**：
+  `git show 7c14828`）：
+  - 旗 `EG_7BIT` を `EG_LOW_PRECISION` に改名した
+  - OPLL の `start_attack()` の特殊化を外し、`fm_operator` に定数 `EG_ATTACK_FULL`（OPLL 60、ほか 62）を足して、汎用の `start_attack()` と
+    アタックの 62 の判定をこれで書いた
+  - キーオンで DP に入る判定を、汎用の `clock_keystate()` で `< 0x200` から `< 0x1f0` に変えた（`EG_HAS_DEPRESS` は OPLL だけ）。
+    4 度目の返事に添えた「`clock_keystate()` で判断する形」を、特殊化でなく汎用のコードで取った形。OPLL の `clock_envelope()` の頭の
+    判定は消えた
+  - DP からアタックへの移行（汎用の `clock_envelope()` の終わりと、OPLL の特殊化の終わりにあったもの）を、汎用の `clock()` の
+    `clock_envelope()` の呼び出しの後に移した（`m_env_attenuation >= 0x1f0`）
+  - OPLL の切りの判定は DP を除かなくなった（`m_env_state != EG_ATTACK` だけ）
+  - `cache_operator_data()` を、持続と解放の生の値を先に決めて最後に `effective_rate()` に通す形にした（`effective_rate()` は生の値 0 に
+    0 を返す、`ymfm_fm.h` 147-150 行）
+  - OPLL の `clock_envelope()` の速さの読み替えと連続を 3 つの式に分け、注釈を書き直した
+- 試験（**確認済み**。MSVC、Nuked-OPLL `1269cf5`。scratchpad に `src` を書き出して組んだ）：`66eaf68` と `7c14828` で、`opll_eg_cmp all`
+  （どちらも終了コード 0）と `fm_hash`（15 チップ）の出力が同じ。判別力：`7c14828` の写しで `clock_keystate()` の `0x1f0` を `0x200` に
+  戻すと両方の道具が変わり（`opll_eg_cmp` は 76 行、終了コード 1）、`clock()` に移した移行を外すと `fm_hash` の OPLL 系 4 つが変わる
+- 衝突の下見（**確認済み**：`git merge-tree`）：
+  - #91（E、`eceb5c2`）は `ymfm_fm.h`（旗の一覧）と `ymfm_fm.ipp`（`start_attack()` とアタックの 62 の判定）で衝突する。E は OPZ で
+    「63 だけが即座に 0」にしており、作者の `EG_ATTACK_FULL` に OPZ の 63 を足す形で書ける（**未検証**）
+  - `main`（`7826f2a`）に `upstream/main` を入れると、`ymfm_fm.h` 3・`ymfm_fm.ipp` 4・`ymfm_opl.cpp` 8・`ymfm_opl.h` 2 か所で衝突する
+  - #90・#92・#93・#94・#95 は衝突しない
+- #92 の作者のレビュー（2026-12-10 02:42 UTC、CHANGES_REQUESTED）：`81740aa` の `ymfm_fm.ipp` 799 行（`ssg_inverted()` の本体）に 1 件。
+  原文 "Coding style: this is short enough to just inline in the class definition."。コメントの日付は 2026-12-07 03:54 UTC で、
+  保留のレビューに書かれたものが 12-10 に出た。`ssg_inverted_ignoring_key()`（3 行）には付いていない
 
 ### 2026-12-09 #87 の 4 度目のレビュー
 
