@@ -455,6 +455,10 @@ void fm_operator<RegisterType>::clock(uint32_t env_counter, int32_t lfo_raw_pm)
 	if (bitfield(env_counter, 0, 2) == 0)
 		clock_envelope(env_counter >> 2);
 
+	// transition from depress to attack after the envelope is updated
+	if (RegisterType::EG_HAS_DEPRESS && m_env_state == EG_DEPRESS && m_env_attenuation >= 0x1f0)
+		start_attack();
+
 	// clock the phase
 	clock_phase(lfo_raw_pm);
 }
@@ -547,15 +551,15 @@ void fm_operator<RegisterType>::start_attack(bool is_restart)
 	if (!is_restart)
 		m_phase = 0;
 
-	// OPZ starts every attack from 0x280, and only an attack rate of 63 skips
-	// the attack, as in nukeykt's YM2414-LLE (the drop at a re-key during the
-	// release was measured on a real YM2414)
-	if (RegisterType::EG_HAS_KEYON_RESET)
-		m_env_attenuation = (m_cache.eg_rate[EG_ATTACK] >= 63) ? 0 : 0x280;
-
-	// if the attack rate >= 62 then immediately go to max attenuation
-	else if (m_cache.eg_rate[EG_ATTACK] >= 62)
+	// if the attack rate >= EG_ATTACK_FULL then immediately go to max attenuation
+	if (m_cache.eg_rate[EG_ATTACK] >= EG_ATTACK_FULL)
 		m_env_attenuation = 0;
+
+	// otherwise the OPZ starts the attack from 0x280, as in nukeykt's
+	// YM2414-LLE (the drop at a re-key during the release was measured on a
+	// real YM2414)
+	else if (RegisterType::EG_HAS_KEYON_RESET)
+		m_env_attenuation = 0x280;
 }
 
 
@@ -603,7 +607,7 @@ void fm_operator<RegisterType>::clock_keystate(uint32_t keystate)
 		{
 			// OPLL has a DP ("depress"?) state to bring the volume
 			// down before starting the attack
-			if (RegisterType::EG_HAS_DEPRESS && m_env_attenuation < 0x200)
+			if (RegisterType::EG_HAS_DEPRESS && m_env_attenuation < 0x1f0)
 				m_env_state = EG_DEPRESS;
 			else
 				start_attack();
@@ -715,12 +719,11 @@ void fm_operator<RegisterType>::clock_envelope(uint32_t env_counter)
 	// attack is the only one that increases
 	if (m_env_state == EG_ATTACK)
 	{
-		// glitch means that attack rates of 62/63 don't increment if
-		// changed after the initial key on (where they are handled
+		// glitch means that attack rates of EG_ATTACK_FULL or above don't
+		// increment if changed after the initial key on (where they are handled
 		// specially); nukeykt confirms this happens on OPM, OPN, OPL/OPLL
-		// at least so assuming it is true for everyone; OPZ attacks at 62
-		// as well, only 63 being the maximum (YM2414-LLE)
-		if (rate < (RegisterType::EG_HAS_KEYON_RESET ? 63u : 62u))
+		// at least so assuming it is true for everyone
+		if (rate < EG_ATTACK_FULL)
 			m_env_attenuation += (~m_env_attenuation * increment) >> 4;
 	}
 
@@ -738,10 +741,6 @@ void fm_operator<RegisterType>::clock_envelope(uint32_t env_counter)
 		// clamp the final attenuation
 		if (m_env_attenuation >= 0x400)
 			m_env_attenuation = 0x3ff;
-
-		// transition from depress to attack
-		if (RegisterType::EG_HAS_DEPRESS && m_env_state == EG_DEPRESS && m_env_attenuation >= 0x200)
-			start_attack();
 
 		// transition from release to reverb, should switch at -18dB
 		if (RegisterType::EG_HAS_REVERB && m_env_state == EG_RELEASE && m_env_attenuation >= 0xc0)
@@ -1373,9 +1372,7 @@ void fm_engine_base<RegisterType>::output(output_data &output, uint32_t rshift, 
 		// we don't support the OPM noise channel here; ensure it is off
 		assert(m_regs.noise_enable() == 0);
 
-		// precompute the operator 13+17 phase selection value; every register
-		// type instantiates this, so keep the indexes in range for those with
-		// fewer operators, which have no rhythm mode and never get here
+		// precompute the operator 13+17 phase selection value
 		constexpr uint32_t op13 = (OPERATORS > 13) ? 13 : 0;
 		constexpr uint32_t op17 = (OPERATORS > 17) ? 17 : 0;
 		uint32_t op13phase = m_operator[op13]->phase();
