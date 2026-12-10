@@ -73,6 +73,7 @@ git merge upstream/main
 | 上流の PR を取り込むとき | — | PR の head のコミットを `main` にマージで入れる。マージの文面には番号を `#` 無しで書く（「pull request 40」） |
 
 直しの枝の名前は `fix/<チップ>-<主題>`（例 `fix/opz-fine`）。PR を出すと上流から見える。
+上流に取り込まれた直しの枝は、ローカルと origin から消す（`plan.md` §3）。中身は `main` にある。
 
 上流の PR の head は `git fetch upstream refs/pull/<番号>/head:refs/remotes/upstream-pr/<番号>` で取る。
 
