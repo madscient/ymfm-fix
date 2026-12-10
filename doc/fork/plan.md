@@ -151,9 +151,15 @@
   - `main` に `upstream/main` を入れると、`ymfm_fm.h`・`ymfm_fm.ipp`・`ymfm_opl.cpp`・`ymfm_opl.h` で衝突する（下見）
   - issue #78 の 4 項目は #83・#84・#87 ですべて上流に入ったが、issue は開いたまま
   - #69・#90・#93・#94・#95 と issue #20・#54・#76・#80・#81：反応なし
+- 2026-12-10：利用者の判断（「推奨通りで良い」）で次を済ませた。push はまだ（§7 の「#92 の直し、#91 の衝突、`main` への上流の
+  取り込み」）：
+  - #92：`fix/opn-ssgeg` に `722bedd` を足した。`ssg_inverted()` と、隣の `ssg_inverted_ignoring_key()` をクラスの定義に移した
+  - #91：`fix/opz-keyon-eg` に `upstream/main` を取り込んだ（`e7464f1`。強制の push をしない形）。OPZ の 63 を `EG_ATTACK_FULL` に入れた
+  - `main`：`upstream/main` と 2 つの枝を取り込み、ルートの `README.md` から #87・#72 の行を外した（`ade6d37`）
+  - 読み：`main` への取り込みは、推奨ではなく手順として書いた項目で、手順どおりに進めると読んだ。issue #78 を閉じるかは推奨を
+    付けていないので、文面の案だけを作った
 - 次の一手：
-  - #92 の書き方の指摘を直す、#91 の衝突を解く、`main` に `upstream/main` を入れてルートの `README.md` から #87・#72 の行を外す、
-    issue #78 を閉じるか。どれも利用者の判断を待つ
+  - 利用者の了承を待つ：`main`・`fix/opn-ssgeg`・`fix/opz-keyon-eg` の push、#92 への返事、#91 へのコメント、issue #78 を閉じるか
   - 上流の反応を見る：PR #90・#91・#92・#93・#94・#95 と、PR #69 へのコメント。取り込まれたら、ルートの
     `README.md` の冒頭の「Differences from upstream」から外す
   - E2（§1.2、OPZ のアタックの速さ）：今は見送る（§6）。OPZ を共有の FM エンジンから分けるか（§4.10）と一緒に扱う
@@ -849,6 +855,34 @@ YMEngine の `doc/UPSTREAM.md`（我々が出した issue の正本）を読む�
 - PR の文面を、主張ごとの根拠（読解・実測・模型）を添えて見せ、利用者の了承（「pushして、そのまま出していいよ」）を得て `main` と
   `fix/opll-eg-7bit` を push し、#87 を出した。上流から読み戻した本文は案と同じで、2 コミット・4 ファイル。#78 は 4 項目とも
   PR が出た（I は #83、J は #84、K は #87）ので、本文は "Addresses items 1 and 2 of #78" にした
+
+### 2026-12-10 #92 の直し、#91 の衝突、`main` への上流の取り込み
+
+- #92（`fix/opn-ssgeg`、`722bedd`）：`ssg_inverted()` を 1 行でクラスの定義に置き、指摘の付いていない `ssg_inverted_ignoring_key()`
+  （3 行）も同じ場所に移した。`ymfm_fm.ipp` の定義の塊は消した。**確認済み**（MSVC）：`81740aa` と `722bedd` で `fm_hash`（15 チップ）の
+  出力が同じ。判別力：`722bedd` の写しで `ssg_inverted()` を 0 を返すようにすると、YM2203・YM2608・YM2610・YM2612 が変わる。MSVC の
+  警告（/W3）はどちらも 0 件。GCC はこのマシンに無く、見ていない
+- #91（`fix/opz-keyon-eg`、`e7464f1`）：`upstream/main` を取り込んだ。衝突の解き方：旗の一覧は `EG_LOW_PRECISION` と
+  `EG_HAS_KEYON_RESET` の両方。`EG_ATTACK_FULL` は OPLL 60・OPZ 63・ほか 62 にし、注釈に OPZ の 63 を書いた。`start_attack()` は、
+  `EG_ATTACK_FULL` 以上なら 0、そうでなければ OPZ は `0x280`。アタックの増分の判定は上流の `rate < EG_ATTACK_FULL`（OPZ では E の
+  `rate < 63` と同じ）。**確認済み**（MSVC、YM2414-LLE `8f41d04`）：`eceb5c2` と `e7464f1` で `opz_eg_cmp -v` の出力が全行同じ（終了コード 0）、
+  `fm_hash` の YM2414 が同じ。`7c14828` との違いは `fm_hash` の YM2414 だけ。判別力：OPZ の 63 を 62 にした写しで、`opz_eg_cmp` が 14 行
+  変わり（終了コード 1）、`fm_hash` の YM2414 が変わる。`git diff upstream/main` は `ymfm_fm.h`・`ymfm_fm.ipp`・`ymfm_opz.h` の 12 行足し
+  2 行消し
+- `main`：`upstream/main` を取り込んだ（`1c51411`）。衝突 17 か所の解き方：`ymfm_opl.cpp` の 8 か所と `ymfm_opl.h` の 2 か所は上流の側。
+  `ymfm_fm.h` は旗の一覧を両方、`EG_MAX`・`EG_QUIET`・`EG_ATTACK_FULL` は上流の側に #91 と同じ OPZ の 63。`ymfm_fm.ipp` は
+  `start_attack()` を #91 と同じ形、アタックの判定を上流の側、`ssg_inverted()` の定義の塊を `main` の側（次の #92 の取り込みで消える）、
+  リズムの演算子の番号の注釈を上流の側（`main` の N は同じ 4 行に注釈が 2 行多かった。#72 が閉じたので上流と同じにした）。続けて
+  `fix/opz-keyon-eg`（`c46f8ab`。木は変わらない）と `fix/opn-ssgeg`（`43e346e`）を取り込み、ルートの `README.md` から YM2413 の EG と
+  ビルドの警告の 2 行を外した（`ade6d37`）。取り込みの後の上流との差は E・L/Q・G/H・O だけ（**確認済み（読解）**：`git diff upstream/main`。
+  `EG_7BIT`・`LEVEL_CUTOFF` などの #87 の古い名前は `src` に残っていない）
+- 取り込みの前（`039a57e`）と後（`ade6d37`）の `main` で、次の 15 本の出力が同じで、どれも終了コード 0（**確認済み**。MSVC、
+  Nuked-OPLL `1269cf5`、Nuked-OPN2 `335747d`、YM2414-LLE `8f41d04`）：`opll_eg_cmp all`、`fm_hash`、`opz_eg_cmp -v`、`opz_irq_cmp -v`、
+  `opz_out_cmp`、`opz_pg_cmp all`、`opn2_port_cmp`（mode 1〜4、50 種、2000 回）、`y8950_read_cmp -v`、`adpcmb_save_cmp`、
+  `adpcmb_rom_ram_check`、`y8950_64k_check`、`outputs_check`。前後の実行ファイルは `fm_hash` で 16 万バイト余り違い、別の `src` から
+  組まれている
+- 文面の案（上流へは未送）：#92 のレビューのスレッドへの返事、#91 へのコメント（衝突を解いた形と試験の結果）、issue #78 を閉じる
+  コメント（1・2 は #87、3 は #83、4 は #84。本文の見出しの番号と合うことを確かめた）
 
 ### 2026-12-10 #87 の取り込みと、上流の書き直し（`7c14828`）
 
