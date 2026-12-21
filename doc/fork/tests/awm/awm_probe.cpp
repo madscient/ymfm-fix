@@ -17,7 +17,8 @@
 //          F-number, and the swing of depth 7 by octave
 // lfo      bit 5 of 68h: no vibrato and no tremolo while it is set, a cycle
 //          from the start once it is cleared, and an LFO that runs on through
-//          a key off when it is not touched
+//          a key off when it is not touched. Also that a bit set and cleared
+//          within one sample restarts the LFO, which was not measured on the chip
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -424,6 +425,14 @@ static int lfo(double full)
 		p.pcm(0x68, 0x80);
 		p.run(8);
 		report("key off and on, bit not touched: it ran on", worst(p, plain, 27008));
+	}
+	{
+		player p{v};
+		p.start();
+		p.run(20000);
+		p.pcm(0x68, 0xa0);
+		p.pcm(0x68, 0x80);
+		report("set and cleared in a sample (not measured)", worst(p, plain, 0));
 	}
 
 	printf("lfo: tremolo at depth 7, speed 7, deepest level in one cycle\n");
