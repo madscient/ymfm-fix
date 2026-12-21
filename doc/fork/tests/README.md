@@ -36,6 +36,7 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 | `y8950_probe` | #76・#77 の手順（`$0F` の読み出し、`$08` の bit0・bit1 で読まれる番地とアクセス種別）と、EOS の解除 | #40、#76、#77 |
 | `y8950_read_cmp` | Y8950 の `$0F`（ADPCM-DATA）を読んだ結果を、同じ手順の YM2608 の `$108` と比べる（返る値、BRDY・EOS、外部メモリの読み出しの番地）。メモリの読み出しのモードを 5 通りと、メモリに届かないモードを 3 通り。`-v` で両方の記録を出す。食い違いがあれば終了コード 1 | #77（`plan.md` §1.3 の F） |
 | `outputs_check` | 全チップのクラス 25 個で、`output_data` が持つ値の数と `OUTPUTS` を並べ、食い違うものを数える。食い違いがあれば終了コード 1 | 上流の PR #69（`plan.md` §1.6 の O） |
+| `awm_probe` | YMF278B の AWM の EG の速さとビブラートの深さ。`damp`：DAMP で -12dB と -48dB に着くまでのサンプル数を、マニュアルの値（256・352。openMSX の注記が引くもの）と比べる。`decay`（参考）：D2R 3〜13 の dB/s と、アタック・リリースのサンプル数。`vibrato`（参考）：深さ 7 の振れを Octave と F-number ごとにセントで出す（実チップの値は決まっていない）。引数は `[damp\|decay\|vibrato\|all]`。`damp` の DECAY の段からの値が 2% より外れれば終了コード 1。参照実装は要らない。数秒 | `plan.md` §1.7 の R・S |
 | `fm_hash` | FM のチップ 15 種（OPM・OPN 系・OPL 系・YMF289B・OPZ・OPLL 系）に、決まった乱数の書き込み列を流し、出力全体のハッシュをチップごとに出す。共有のコードを変えたとき、ほかのチップが変わっていないことを、版どうしの出力の突き合わせで見る。出力は CRLF なので、行を比べる前に CR を落とす | K（`plan.md` §1.4） |
 | `adpcmb_save_cmp` | Y8950 と YM2608 で、音の途中で状態を保存し、そのまま先を描いた結果と、保存した状態に戻して描き直した結果を比べる。FM だけの音と、外部メモリからの ADPCM-B の再生の 2 通り。食い違いがあれば終了コード 1 | `plan.md` §1.6 の P |
 | `adpcmb_rom_ram_check` | YM2608（RAM・ROM）と Y8950（RAM・ROM・64K）で、外部メモリからの再生と CPU からの書き込みを行い、`ymfm_external_read()`・`ymfm_external_write()` の中で呼んだ `adpcm_b_rom_ram()` がレジスタの ROM/RAM のビットのとおりかと、読まれた番地の範囲を出す。食い違いがあれば終了コード 1。`adpcm_b_rom_ram()` の無い ymfm では組めない | #76 の 1（`plan.md` §1.3 の H） |
