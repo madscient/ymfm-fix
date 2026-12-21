@@ -1,18 +1,18 @@
 // Envelope, vibrato and LFO reset of the wavetable part of ymf278b
 // (plan.md §1.7).
 //
-// usage: awm_probe [damp|decay|vibrato|lfo|all]
+// usage: awm_probe [damp|reverb|decay|vibrato|lfo|all]
 // The envelope is read from the output of a constant waveform, the pitch from
 // the addresses the chip fetches, so nothing here depends on ymfm's internals.
-// damp, vibrato and lfo are judged against values read from recordings of a
-// real YMF278B; exits 1 if any of them differs.
+// All but decay are judged against values read from recordings of a real
+// YMF278B; exits 1 if any of them differs.
 //
 // damp     DAMP written in each state of the envelope: time from -1 to -11 dB
 //          and from -14 to -36 dB. In the attack the level has to stay where
 //          it is. The totals to -12 and -48 dB from the decay phase are also
 //          compared with the YMF278B manual (256 and 352 samples)
-// decay    for information: speed of D2R and of the pseudo-reverb, samples of
-//          the attack and release
+// reverb   speed of the pseudo-reverb, with the rate correction off and on
+// decay    for information: speed of D2R, samples of the attack and release
 // vibrato  offset added to the F-number in each step of the LFO, by depth and
 //          F-number, and the swing of depth 7 by octave
 // lfo      bit 5 of 68h: no vibrato and no tremolo while it is set, a cycle
@@ -59,7 +59,7 @@ struct host : ymfm::ymfm_interface
 
 struct voice
 {
-	int octave = 1, fnum = 0, ar = 15, d1r = 0, dl = 0, d2r = 0, rr = 0, lfo = 0, vib = 0, am = 0, reverb = 0;
+	int octave = 1, fnum = 0, ar = 15, d1r = 0, dl = 0, d2r = 0, rr = 0, lfo = 0, vib = 0, am = 0, reverb = 0, rc = 15;
 };
 
 struct player
@@ -92,7 +92,7 @@ struct player
 		pcm(0x80, uint8_t((v.lfo << 3) | v.vib));
 		pcm(0x98, uint8_t((v.ar << 4) | v.d1r));
 		pcm(0xb0, uint8_t((v.dl << 4) | v.d2r));
-		pcm(0xc8, uint8_t(0xf0 | v.rr));
+		pcm(0xc8, uint8_t((v.rc << 4) | v.rr));
 		pcm(0xe0, uint8_t(v.am));
 	}
 	void pcm(uint8_t reg, uint8_t data)
@@ -241,6 +241,28 @@ static int damp(double full)
 	return bad;
 }
 
+static int reverb(double full)
+{
+	int bad = 0;
+	printf("reverb: dB/s from -22 to -34 dB   (real chip: 16.0-16.2, with and without rate correction)\n");
+	for (int rc : { 15, 5 })
+	{
+		voice v;
+		v.octave = 3;
+		v.d2r = 12;
+		v.reverb = 1;
+		v.rc = rc;
+		player p{v};
+		p.pcm(0x68, 0x80);
+		p.fall(full, 22.0);
+		double const speed = 12.0 * RATE / p.fall(full, 34.0);
+		bool const ok = std::abs(speed - 16.1) < 0.4;
+		printf("  rate correction %2d  %7.2f%s\n", rc, speed, mark(ok));
+		bad += !ok;
+	}
+	return bad;
+}
+
 static void decay(double full)
 {
 	printf("decay: D2R, -6 to -30 dB, rate correction off   (real chip: D2R 4 8.1, D2R 8 129.3)\n");
@@ -252,15 +274,6 @@ static void decay(double full)
 		p.pcm(0x68, 0x80);
 		p.fall(full, 6.0);
 		printf("  D2R %2d  %9.2f dB/s\n", rate, 24.0 * RATE / p.fall(full, 30.0));
-	}
-	{
-		voice v;
-		v.d2r = 12;
-		v.reverb = 1;
-		player p{v};
-		p.pcm(0x68, 0x80);
-		p.fall(full, 22.0);
-		printf("pseudo-reverb: -22 to -34 dB  %.2f dB/s   (real chip: 16.0)\n", 12.0 * RATE / p.fall(full, 34.0));
 	}
 	printf("attack: samples from key on to 0.2 dB below full; release: samples from -6 to -30 dB\n");
 	for (int rate = 6; rate <= 13; rate++)
@@ -445,6 +458,8 @@ int main(int argc, char **argv)
 	int bad = 0;
 	if (all || !strcmp(what, "damp"))
 		bad += damp(full);
+	if (all || !strcmp(what, "reverb"))
+		bad += reverb(full);
 	if (all || !strcmp(what, "decay"))
 		decay(full);
 	if (all || !strcmp(what, "vibrato"))
