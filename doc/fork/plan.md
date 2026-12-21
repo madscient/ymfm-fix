@@ -182,9 +182,9 @@
 - 2026-12-21：S・T を `fix/opl4-lfo`（2 コミット）で、U を `fix/opl4-eg-rate` に足した 1 コミットで直して `main` に入れた（利用者の了承）。
   U のために、キーオフの後・疑似リバーブの間・アタックの間の DAMP も実チップで測った。その中で、疑似リバーブの速さも ymfm が違うと
   分かり（§1.7 の V）、同じ枝の 3 つ目のコミットで直した（利用者の指示）。`awm_probe` は、実チップの値で判定する形にした
+- 2026-12-22：利用者が文面を了承し、R・U・V を [#98](https://github.com/aaronsgiles/ymfm/pull/98)、S・T を [#99](https://github.com/aaronsgiles/ymfm/pull/99) として出した。YMEngine が固定先を `70cca37` に進めた（§5）
 - 次の一手：
-  - 上流への PR は、`fix/opl4-eg-rate`（R・U・V）と `fix/opl4-lfo`（S・T）の 2 本。文面を利用者に見せてから
-  - 上流の反応を見る：PR #90・#91・#92・#93・#94・#95 と、PR #69 へのコメント。取り込まれたら、ルートの
+  - 上流の反応を見る：PR #90・#91・#92・#93・#94・#95・#98・#99 と、PR #69 へのコメント。取り込まれたら、ルートの
     `README.md` の冒頭の「Differences from upstream」から外す
   - E2（§1.2、OPZ のアタックの速さ）：今は見送る（§6）。OPZ を共有の FM エンジンから分けるか（§4.10）と一緒に扱う
   - D：上流への PR #94 の反応を見る
@@ -392,8 +392,8 @@ Y8950 には触れないので、P とは重ならない。`main` の `y8950::sa
 
 | 項目 | 変えるところ | 大きさ |
 |---|---|---|
-| R. EG が 2 倍の速さで進む | `pcm_engine::clock()`（`ymfm_pcm.cpp:652-657`）。`m_env_counter >> 1` を毎サンプル渡すので、同じ値で 2 回ずつ進む。2026-12-21 に `fix/opl4-eg-rate`（1 コミット）で直して `main` に入れた。上流への PR はまだ | 小 |
-| S. ビブラートの深さが Octave で変わる | `pcm_channel::clock()`（`ymfm_pcm.cpp:283`）。F-number の単位の深さを、Octave で桁をずらした後の `step` に足している | 小。2026-12-21 に `fix/opl4-lfo` で直して `main` に入れた。上流への PR はまだ |
+| R. EG が 2 倍の速さで進む | `pcm_engine::clock()`（`ymfm_pcm.cpp:652-657`）。`m_env_counter >> 1` を毎サンプル渡すので、同じ値で 2 回ずつ進む。2026-12-21 に `fix/opl4-eg-rate` の 1 つ目のコミットで直して `main` に入れた。上流への PR は #98（U・V と一緒） | 小 |
+| S. ビブラートの深さが Octave で変わる | `pcm_channel::clock()`（`ymfm_pcm.cpp:283`）。F-number の単位の深さを、Octave で桁をずらした後の `step` に足している | 小。2026-12-21 に `fix/opl4-lfo` で直して `main` に入れた。上流への PR は #99（T と一緒） |
 | T. LFO のリセット（68h の bit5）をキーオンの瞬間にしか見ない | `pcm_channel::start_attack()` と `clock()` | 小。S と同じ枝の 2 つ目のコミットで直した |
 | U. DAMP の速さを EG の段で選ぶ | `cache_channel_data()` の末尾と `clock_envelope()`。D2R の段とキーオフの前後で書くと -12dB までの遅い段を通らず、疑似リバーブの間は効かず、アタックの間は止まらない | 小。`fix/opl4-eg-rate` の 2 つ目のコミットで直した |
 | V. 疑似リバーブの速さ | `cache_channel_data()` の `eg_rate[EG_REVERB] = 5`。レジスタの値の 5（内部の速さで 20）のはずの所に、内部の速さの 5 を置いている | 小（定数 1 つ）。`fix/opl4-eg-rate` の 3 つ目のコミットで直した |
@@ -425,7 +425,8 @@ S（**確認済み**：チップが読む番地の進みから測った。深さ
 - Octave -8 で `step` のシフトの量が -1 になる（C++ で未定義。**確認済み（読解）**）。実チップでどうなるかは未確認
 
 実チップの結果（2026-12-21、**確認済み**：YMF278B 1 個を鳴らした録音から測った。R・U と深さ 7 の振れは FMEngineTest の試験 `OPL4VIBEG` を 3 回、
-段の値と T は一時の譜面を 2 回ずつ。条件と録音の側の記録は FMEngineTest の `dev/hwtest/plan.md` の同じ日の項）：
+段の値と T は一時の譜面を 2 回ずつ。その譜面は、後で FMEngineTest の試験 `OPL4VIBSTEP`（`e221cea`）になった。条件と録音の側の記録は
+FMEngineTest の `dev/hwtest/plan.md` の経緯の、2026-12-21 からの項）：
 
 | 測ったもの | 実チップ | ymfm（S〜V を直す前） |
 |---|---|---|
@@ -799,8 +800,11 @@ YMEngine の `doc/UPSTREAM.md`（我々が出した issue の正本）を読む�
 - 状態の保存の並びは変わらない（**確認済み（読解）**：足したメンバは無い）
 - 同じ日に S・T・U・V も `main` に入れた。ビブラートか、LFO のリセットか、DAMP か、疑似リバーブを使う音の出力が変わる。FMEngineTest の `OPL4AWM` は 68h の bit5 を
   立てたままキーオンするので、ビブラートとトレモロは掛からなくなる
-- YMEngine は固定先を `b0c1d2a` のまま置き、S が `main` に入ってから R とまとめて進める（2026-12-21、利用者の判断。YMEngine の
-  セッションの報告）。S を `main` に入れたら、番号を YMEngine の側に知らせる
+- 2026-12-22、YMEngine が固定先を `b0c1d2a` から `70cca37` に進めた（YMEngine `e205dc1`、利用者の了承。**確認済み**：固定のコミットを読んだ）。
+  YMEngine の回帰テスト 6 本が Windows の MSVC と Linux の g++ 15.2 で通り、`FmEngine` を通した測定でも、D2R 4 が 8.13 dB/s、D2R の段の DAMP が
+  4.85ms、疑似リバーブが 16.3 dB/s、深さ 7 の振れが ±60 と ±88 になった（YMEngine のセッションの報告。こちらでは走らせていない）。clang は見ていない
+- FITOM_X は、AWM のキーオンの間 68h の bit5 を立てたままにする（**確認済み（読解）**：`core/src/OPL4.cpp` の `updateKey()`）。新しい YMEngine では、
+  実チップと同じく、AWM の音色のビブラートとトレモロが掛からない。直すかは FITOM_X の側で決める
 - `main` の `3014b4b` との組み合わせで、YMEngine の試験のうち `c_api_test` を除く 5 本が通った（同じ報告。Linux の g++ 15.2）
 
 YMEngine の `doc/UPSTREAM.md` は `e08120b` で組み直された。上の各項が引く「入ったら」は「YMEngine の側」に変わり、行番号も違う。上の引用は
