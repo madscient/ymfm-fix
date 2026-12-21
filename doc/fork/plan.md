@@ -169,8 +169,12 @@
     直して返事を出した。再レビュー待ち）。見えた範囲で、作者の最後の動きは 2026-12-10 03:18 UTC の push で、我々の返事より前
   - 別の人の PR #96（YM2151 の `$14` の書き込みの 8 クロックの遅れ）が出た。`upstream-review.md` で「判定できない」とした #52 と同じ話
   - #90〜#95 は今の上流とも、互いの 2 本ずつとも、#96 とも衝突しない（**確認済み**：`git merge-tree`）
-- 2026-12-14：YMEngine が `extern/ymfm` を上流の `81aec25` からこのフォークの `main`（`e994e1e`）に移した（YMEngine `f365f74`、利用者の判断）。
+- 2026-12-14：YMEngine が `extern/ymfm` を上流の `81aec25` からこのフォークの `main`（`b0c1d2a`）に移した（YMEngine `e08120b`、利用者の判断）。
   試験 6 本がすべて通った（YMEngine のセッションの報告）。§5 に書き漏れていた変更と、移ったことで増えた制約を §5 の 2026-12-14 に足した
+- 2026-12-21：利用者の指示で、`main` の最後の 2 コミット（2026-12-14 の記録。今の `b0c1d2a` と `116d919`）を作り直し、強制 push した。
+  ファイルの中身は同じで、ハッシュだけが変わった（**確認済み**：前後の木を比べた）。前の `main` を持つクローンは、マージせずに
+  `origin/main` に合わせる。YMEngine も同じ日に固定先を `b0c1d2a` に付け替えた（**確認済み**：YMEngine `e08120b` の固定の
+  コミットを読んだ）
 - 次の一手：
   - 上流の反応を見る：PR #90・#91・#92・#93・#94・#95 と、PR #69 へのコメント。取り込まれたら、ルートの
     `README.md` の冒頭の「Differences from upstream」から外す
@@ -567,7 +571,7 @@ Nuked-OPN2 (2,2,2,1)、**確認済み（読解）**）。アタックから減�
 YMEngine の `doc/UPSTREAM.md`（我々が出した issue の正本）を読む側への記録。YMEngine の側は、このフォークの計画を
 `doc/fork/plan.md` §1 から、評価を `doc/fork/upstream-review.md` から読む。
 
-2026-11-30 に UPSTREAM.md（`f299731` より前の版。`f299731` の差分は OPZ の道具の場所の書き換えだけで、下の項目に関わらない）と
+2026-11-30 に UPSTREAM.md（`1f7d65a` より前の版。`1f7d65a` の差分は OPZ の道具の場所の書き換えだけで、下の項目に関わらない）と
 突き合わせた項目と結果：
 
 - 各 issue の番号・主題・参照の版（emu2413 `a1d5120` = ソースの表記 v1.6.4、Nuked-OPLL `1269cf5`、YM2414-LLE `8f41d04`）：食い違いなし
@@ -603,7 +607,7 @@ YMEngine の `doc/UPSTREAM.md`（我々が出した issue の正本）を読む�
   前の割り当てで出力 0 と 1 を別の音にする前提なので、落ちうる
 - KC：`$0A` の bit2 が 0 のまま `$30` の bit1-0 を書く OPZ の音は、半音か全音ずれる
 
-2026-12-07、D を `main` に入れたことで YMEngine に響きうること（**確認済み（読解）**：YMEngine `f299731` の UPSTREAM.md の #20 の
+2026-12-07、D を `main` に入れたことで YMEngine に響きうること（**確認済み（読解）**：YMEngine `1f7d65a` の UPSTREAM.md の #20 の
 「入ったら」（102-106 行）、`_test/part_gain_test.cpp` の 277-290 行、`src/FmChip.h` の 468・581 行）：
 
 - キーオン：`FmChipImpl::keyBitMask()` は OPZ のキーオンを `$08` で見ているので、合うようになる
@@ -611,7 +615,7 @@ YMEngine の `doc/UPSTREAM.md`（我々が出した issue の正本）を読む�
   見込みどおり）。`$08` でキーオンする書き方に直すのは YMEngine の側
 - EG の割り込み：YMEngine の `ymfm_update_irq()` は空なので、音には響かない
 
-2026-12-07、G・H を `main` に入れたことで YMEngine に響きうること（**確認済み（読解）**：YMEngine `f299731` の UPSTREAM.md の #76 の
+2026-12-07、G・H を `main` に入れたことで YMEngine に響きうること（**確認済み（読解）**：YMEngine `1f7d65a` の UPSTREAM.md の #76 の
 「入ったら」（41-51 行））：
 
 - H：YMEngine が ROM/RAM のビットを覗くために挟んでいる `detail::Y8950Mem` と `detail::Ym2608Split::adpcmBRegs()` を、
@@ -623,18 +627,18 @@ YMEngine の `doc/UPSTREAM.md`（我々が出した issue の正本）を読む�
 これらの「入ったら」（UPSTREAM.md の各節）が当てはまるようになった。中身はこのフォークの `main` が先に持っていたものと同じ
 （#82 は書き方だけ違う。§0 の 2026-12-08）
 
-2026-12-14、YMEngine が `extern/ymfm` をこのフォークに移した。YMEngine `f365f74` が指すのは `e994e1e`（**確認済み**：YMEngine の
+2026-12-14、YMEngine が `extern/ymfm` をこのフォークに移した。YMEngine `e08120b` が指すのは `b0c1d2a`（**確認済み**：YMEngine の
 `.gitmodules` と固定のコミットを読んだ）。
 
 移ったことで、このフォークの `main` に増えた制約：
 
 - `adpcm_b_rom_ram()` の名前か形を変えると、YMEngine が組めなくなる。YMEngine は `MemoryYmfmInterface::bindAdpcmBRomRam()` の 1 か所で
-  呼んでいて、この関数の無い上流の ymfm では組めない（YMEngine `f365f74` の文面と `src/FmChip.h`）。上流が #95 を別の形で取り込んだときは、
+  呼んでいて、この関数の無い上流の ymfm では組めない（YMEngine `e08120b` の文面と `src/FmChip.h`）。上流が #95 を別の形で取り込んだときは、
   `main` を上流の形に寄せる前に YMEngine の側に知らせる
 - `main` の履歴を書き換えると、YMEngine の固定先が辿れなくなりうる（`doc/fork/README.md` の「追従はマージで行う」）
 - YMEngine の `doc/UPSTREAM.md` は、YMEngine との突き合わせを「`plan.md` の §5」として引いている。節の番号を変えない
 
-この節に書き漏れていた変更（`81aec25` から `e994e1e` まで。**確認済み（読解）**：`src/` の差分）：
+この節に書き漏れていた変更（`81aec25` から `b0c1d2a` まで。**確認済み（読解）**：`src/` の差分）：
 
 - `detail::*Split`（YMEngine が FM と SSG を分けて動かすクラス）：`ym2203`・`ym2608`・`ym2610` の `generate()`・`clock_fm()`・
   `clock_fm_and_adpcm()` は `81aec25` と同じで、`ymfm_ssg.*` と `ymfm.h` にも差が無い（**確認済み**：関数ごとに文字列を比べた）。
@@ -660,13 +664,13 @@ YMEngine の `doc/UPSTREAM.md`（我々が出した issue の正本）を読む�
   上の 2026-12-06・07 の見込みのとおり
 - `c_api_test` 以外は `NDEBUG` なしで組んでいて、ADPCM-B の `assert` は YMEngine の試験の範囲では外れない。`doc/fork/tests/` の道具は
   `NDEBUG` で組むので、こちらでは見ていなかった
-- ymfm を直接動かして `81aec25` と `e994e1e` を比べ、OPZ の `$08` のキーオン、出力の選び方、`$30` の bit0 の +1 半音、固定周波数の 512Hz、
+- ymfm を直接動かして `81aec25` と `b0c1d2a` を比べ、OPZ の `$08` のキーオン、出力の選び方、`$30` の bit0 の +1 半音、固定周波数の 512Hz、
   Y8950 の `$08` の bit1 の番地が、ルートの `README.md` のとおりだった
 - `ymfm_adpcm.cpp` 688 行の警告（MSVC の C4389）は `(m_curaddress & mask) == mask` の `uint32_t` と `int` の比較で、上流の PR #40 から来る
   （`upstream-review.md` の #40 に記録済み）。`mask` は正の値なので、比較の結果には響かない
 
-YMEngine の `doc/UPSTREAM.md` は `f365f74` で組み直された。上の各項が引く「入ったら」は「YMEngine の側」に変わり、行番号も違う。上の引用は
-`f299731` の版のもの。#81 の「ほかの 19 通り」の記述（上の 2026-12-01）は、YMEngine の側で倍率の設定に限る形に直された。
+YMEngine の `doc/UPSTREAM.md` は `e08120b` で組み直された。上の各項が引く「入ったら」は「YMEngine の側」に変わり、行番号も違う。上の引用は
+`1f7d65a` の版のもの。#81 の「ほかの 19 通り」の記述（上の 2026-12-01）は、YMEngine の側で倍率の設定に限る形に直された。
 
 ## §6 見送り
 
