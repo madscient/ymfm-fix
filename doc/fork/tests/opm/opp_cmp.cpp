@@ -40,6 +40,9 @@ struct open_opp : ymfm::ym2164
 	fm_engine &fm() { return m_fm; }
 };
 
+static uint32_t s_rand = 1;
+static uint32_t rnd(uint32_t n) { s_rand = s_rand * 1103515245 + 12345; return (s_rand >> 16) % n; }
+
 static const char *judge(bool same)
 {
 	if (!same)
@@ -258,6 +261,62 @@ static double settled(maker const &make, int from, int value)
 	return l;
 }
 
+// Nuked-OPM looks at one slot per clock, and at clock 7 of 32 every slot has seen the same
+// counts. Put the writes there, straight into its registers, and the two agree exactly;
+// written through the port, a new speed reaches some slots a count later than others.
+static void ramp_random()
+{
+	ymfm_side<open_opp> y("");
+	nuked_side n(true);
+	while (n.c->cycles != 7)
+		n.tick();
+	s_rand = 1;
+	int worst = 0, moving = 0, total = 0;
+	for (int i = 0; i < 4000; i++)
+	{
+		uint8_t a = uint8_t(rnd(4) == 0 ? rnd(8) : 0x60 + rnd(32)), d = uint8_t(rnd(256) >> (a < 8 ? rnd(8) : 0));
+		y.r.chip.write(0, a);
+		y.r.chip.write(1, d);
+		(a < 8 ? n.c->ch_ramp_div[a] : n.c->sl_tl[a & 31]) = d;
+		for (uint32_t k = rnd(200); k != 0; k--)
+		{
+			y.sample();
+			n.sample();
+			for (int s = 0; s < 32; s++)
+			{
+				int tl = int(y.r.chip.fm().debug_operator(s)->debug_cache().total_level);
+				worst = std::max(worst, std::abs(tl - int(n.c->opp_tl[s])));
+				moving += (n.c->opp_tl[s] >> 3) != (n.c->sl_tl[s] & 0x7f);
+				total++;
+			}
+		}
+	}
+	printf("   4000 random writes to $00-$07 and TL: ymfm is at most %d steps from Nuked-OPM (%.0f%% of the levels on the move) %s\n",
+		worst, 100.0 * moving / total, judge(worst == 0 && moving > total / 10));
+}
+
+// save while the levels of channel 0 move, and play on from the saved state in another chip
+static void ramp_state()
+{
+	ymfm_side<ymfm::ym2164> a(""), b("");
+	voice(a, 0x4a, 80);
+	a.write(0x00, 0x25);
+	a.write(0x08, 0x40);
+	a.write(0x78, 0x80 | 16);
+	a.run(20);
+	std::vector<uint8_t> data;
+	ymfm::ymfm_saved_state save(data, true);
+	a.r.chip.save_restore(save);
+	ymfm::ymfm_saved_state restore(data, false);
+	b.r.chip.save_restore(restore);
+	std::vector<double> x = a.run(500), y = b.run(500);
+	int bad = 0;
+	for (size_t i = 0; i < x.size(); i++)
+		bad += x[i] != y[i];
+	printf("   ymfm  YM2164  saved while the level moves: %d of %d samples differ after restoring, rises by %.1f dB %s\n",
+		bad, int(x.size()), level(std::vector<double>(x.end() - 1000, x.end())) - level(std::vector<double>(x.begin(), x.begin() + 1000)), judge(bad == 0));
+}
+
 static void ramp()
 {
 	printf("== ramp: samples per 1/8 step of TL, TL written with bit 7 set (real chip: $00 + 1)\n");
@@ -292,6 +351,8 @@ static void ramp()
 			down, judge(std::fabs(down + 0.664) < 0.03), up, judge(std::fabs(up + 0.002) < 0.03));
 		delete s;
 	}
+	ramp_random();
+	ramp_state();
 }
 
 // ------------------------------------------------------------------- fill
@@ -343,7 +404,7 @@ static void fill()
 
 static void keycode()
 {
-	printf("== keycode: ymfm against Nuked-OPM, the 96 notes of KC, KF 0 8 .. 56, DT1, DT2, MUL 1, KS 0-3\n");
+	printf("== keycode: ymfm against Nuked-OPM, the 128 values of KC, KF 0 8 .. 56, DT1, DT2, MUL 1, KS 0-3\n");
 	ymfm::ymfm_interface intf;
 	open_opp y(intf);
 	y.reset();
@@ -354,8 +415,6 @@ static void keycode()
 	double worst = 0;
 	for (int kc = 0; kc < 128; kc++)
 	{
-		if ((kc & 3) == 3)
-			continue;
 		for (int dt1 = 0; dt1 < 8; dt1++)
 			for (int ks = 0; ks < 4; ks++)
 			{
@@ -422,9 +481,6 @@ static void keycode()
 }
 
 // ----------------------------------------------------------------- common
-
-static uint32_t s_rand = 1;
-static uint32_t rnd(uint32_t n) { s_rand = s_rand * 1103515245 + 12345; return (s_rand >> 16) % n; }
 
 static void common()
 {
