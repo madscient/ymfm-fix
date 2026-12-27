@@ -190,7 +190,7 @@
   比較の道具 `opp_cmp` を足した
 - 2026-12-28：利用者の判断（「両方直して」）で、DT2 のキーコードを `fix/opm-dt2-keycode`（1 コミット）、YM2164 だけの 4 つを
   `fix/opp-variant`（3 コミット）で直して `main` に入れた。実チップの YM2164 の録音 4 本と、Nuked-OPM に合う（§1.8）。
-  `ym2164` の状態の保存の並びが変わった。push も上流への PR もまだ
+  `ym2164` の状態の保存の並びが変わった
 - 2026-12-28：テストレジスタの、位相を 0 に戻し続けるビット（AB）を実チップで測った。YM2608・Y8950・YM3812・YMF278B・YM2413・YM2151・
   YM2164・YM2414 の 8 つとも同じ動きだった。ymfm はどの系統でも持たない（§1.9）
 - 2026-12-28：DT2 を使う音のキーコード（YM2151・YM2164・YM2414）と、OPZ の速さ 62 のアタックを実チップで測った。YM2151 と YM2164 は直した ymfm と合う。
@@ -198,12 +198,13 @@
 - 2026-12-28：利用者の了承（「1-4 進めていい」）で、AC を `fix/opz-dt2-keycode`（`773eaef`）、AB を `fix/test-phase-reset`（`da5200b`）で
   直した。どちらも上流の `main` から切った 1 コミット。検査の道具 `phase_reset_check` を足し、`opz_pg_cmp` に `dt` を、`fm_hash` に `nohold` を足した。
   結果を見た利用者の指示（「mainに入れてpushして、PRの文面案も作って」）で、同じ日に `main` に入れた（`d64b71f`・`76992ec`）。測定の道具は FMEngineTest の `dev/hwtest/`（`pgstop.py`・`dt2key.py`、`ab94b28`）に置いた
+- 2026-12-28：利用者が文面を了承し、AA を [#101](https://github.com/aaronsgiles/ymfm/pull/101)（`fix/opm-dt2-keycode`）、AC を [#102](https://github.com/aaronsgiles/ymfm/pull/102)（`fix/opz-dt2-keycode`）、AB を [#103](https://github.com/aaronsgiles/ymfm/pull/103)
+  （`fix/test-phase-reset`）、W〜Z を [#104](https://github.com/aaronsgiles/ymfm/pull/104)（`fix/opp-variant`）として出した。#103 は #104 と `ymfm_opm.h` で、#94 と `ymfm_opz.h` で衝突する。
+  どちらも両側の行を残せばよく、本文にもそう書いた。#104 では、YM2164 を旗で分けるか、レジスタの型を分けるかを、作者に聞いている
 - 次の一手：
-  - 枝 4 本（`fix/opm-dt2-keycode`・`fix/opz-dt2-keycode`・`fix/opp-variant`・`fix/test-phase-reset`）の上流への PR：文面の案を利用者に見せた。了承を待つ。
-    出したら、ルートの `README.md` の「Not offered upstream yet」を PR の番号に替える
   - E3（§1.2、YM2414 の RR 0）：実チップで測るか、直すかは決めていない
-  - 上流の PR #97（別の人。CSM のキーオンを次の標本で離す）：まだ評価していない
-  - 上流の反応を見る：PR #90・#91・#92・#93・#94・#95・#98・#99 と、PR #69 へのコメント。取り込まれたら、ルートの
+  - 上流の issue #100 と PR #97（CSM のキーオンが離れない件と、次の標本で離す直し）：まだ評価していない
+  - 上流の反応を見る：PR #90・#91・#92・#93・#94・#95・#98・#99・#101・#102・#103・#104 と、PR #69 へのコメント。取り込まれたら、ルートの
     `README.md` の冒頭の「Differences from upstream」から外す
   - E2（§1.2、OPZ のアタックの速さ）：今は見送る（§6）。OPZ を共有の FM エンジンから分けるか（§4.10）と一緒に扱う
   - D：上流への PR #94 の反応を見る
@@ -878,8 +879,8 @@ Nuked-OPN2 (2,2,2,1)、**確認済み（読解）**）。アタックから減�
 
 ### 4.12 YM2164 と DT2 のキーコード（§1.8 の W〜Z・AA）をどこまで直すか
 
-決まった（§3、2026-12-28）。YM2164 についての issue も PR も上流には無い（**確認済み**：`gh search`、2026-12-27。#96 は YM2164 の名前を
-挙げるが、`$14` の書き込みの遅れの話）。
+決まった（§3、2026-12-28）。我々の #101 と #104 のほかに、YM2164 についての issue も PR も上流には無い（**確認済み**：`gh search`、2026-12-27。
+#96 は YM2164 の名前を挙げるが、`$14` の書き込みの遅れの話）。
 
 ## §5 YMEngine との突き合わせ
 
