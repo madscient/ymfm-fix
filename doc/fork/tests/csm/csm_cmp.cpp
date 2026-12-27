@@ -1,5 +1,7 @@
 // CSM key on (upstream issue #100, pull request #97): ymfm against Nuked-OPN2
-// (YM2612), Nuked-OPM (YM2151) and Nuked-OPL2-Lite (YM3812).
+// (YM2612), Nuked-OPM (YM2151) and Nuked-OPL2-Lite (YM3812). Where a real YM2151,
+// YM2608 or YM3812 was measured to differ from its reference, ymfm is judged by the
+// real chip.
 //
 // In CSM mode every overflow of timer A (timer 1 on the OPL) keys operators on for
 // one sample. The registers are set up once and nothing is written after that, so
@@ -9,17 +11,18 @@
 //   pulse:   the highest AR, with D1R, RR and the timer period over a grid; how many
 //            times the envelope attacks, for how many samples per overflow it is out
 //            of the release, and the envelope at every sample. -v prints every setting
-//   slow:    for reference, the same with lower ARs. The references only change the
-//            state on the sample of a key on, so a key on of one sample never moves
-//            the envelope unless AR is at its highest; ymfm takes an attack step on
-//            that sample when the envelope clocks on it
+//   slow:    the same with lower ARs. The references only change the state on the
+//            sample of a key on, so a key on of one sample never moves the envelope
+//            unless AR is at its highest. The real YM2608 and YM3812 stay silent as
+//            well; the real YM2151 does sound, unlike Nuked-OPM
 //   held:    a register key on while CSM runs: the overflows change nothing
 //   period1: an overflow at every sample keeps the operators keyed on
-//   start:   for reference, the level right after the write that starts the timer; the
-//            references key on there as well as at the overflows
+//   start:   the level right after the write that starts the timer. The real chips key
+//            on there as well as at the overflows; Nuked-OPL2-Lite does not
+//   late:    the CSM bit set while the timer runs: no key on before the next overflow
 //   state:   ymfm only: a state saved right after an overflow, before and after the
 //            next sample, goes on like the original
-// Exit code 1 if anything but slow and start differs.
+// Exit code 1 if anything differs.
 //
 // Levels are ymfm's attenuation units (10 bits, 0.09375 dB); the 9 bits of the OPL2
 // are doubled. The two sides are lined up by the lag of up to 4 samples that fits
@@ -112,6 +115,8 @@ struct family
 	std::function<void(ref_side &)> start;       // CSM mode, timer A running
 	std::function<void(ref_side &)> key;         // a register key on, CSM or not
 	std::vector<int> slow_ars, d1rs, rrs, periods;
+	bool slow_sounds;                            // the real chip sounds with the lower ARs
+	std::function<void(ref_side &)> late;        // timer A running first, then CSM mode
 };
 
 static void voice_opn(ref_side &s, setting const &v)
@@ -268,7 +273,8 @@ static void pulse(family const &f, bool slow, bool verbose)
 							da, db, x.mean, x.worst, x.lag, same_attacks && same_keyed && same_level ? "" : "*");
 				}
 	if (slow)
-		printf("%s slow: of %d settings, %d never sound on the reference but do on ymfm; samples out of the release differ in %d\n", f.name, n, silent, keyed);
+		printf("%s slow: of %d settings, %d never sound on the reference but do on ymfm, the real chip %s; samples out of the release differ in %d %s\n",
+			f.name, n, silent, f.slow_sounds ? "sounds" : "is silent", keyed, judge((silent != 0) == f.slow_sounds && !keyed));
 	else
 		printf("%s pulse: of %d settings, attacks differ in %d, samples out of the release in %d, level in %d %s\n", f.name, n, attacks, keyed, level,
 			judge(!attacks && !keyed && !level));
@@ -299,8 +305,25 @@ static void start(family const &f)
 {
 	setting v = { f.ar_max, 0, f.rrs[0], f.periods[2] };
 	trace a = play(f, true, v, 2 * v.period, true, false), b = play(f, false, v, 2 * v.period, true, false);
-	printf("%s start: period %d; the level right after the timer starts, reference %d, ymfm %d; at half the period %d, %d\n", f.name, v.period,
-		a.level[0], b.level[0], a.level[v.period / 2], b.level[v.period / 2]);
+	printf("%s start: period %d; the level right after the timer starts, reference %d, ymfm %d; at half the period %d, %d %s\n", f.name, v.period,
+		a.level[0], b.level[0], a.level[v.period / 2], b.level[v.period / 2], judge(b.level[0] == 0));
+}
+
+static void late(family const &f)
+{
+	setting v = { f.ar_max, 0, f.rrs[0], f.periods[2] };
+	int first[2];
+	for (int ref = 0; ref < 2; ref++)
+	{
+		std::unique_ptr<ref_side> s(ref ? f.ref() : f.ymfm());
+		f.voice(*s, v);
+		f.late(*s);
+		// the writes take a few samples of the first period
+		for (first[ref] = 0; first[ref] < 2 * v.period && s->level() > 1000; first[ref]++)
+			s->sample();
+	}
+	printf("%s late: period %d; samples from the CSM bit to the first key on, reference %d, ymfm %d %s\n", f.name, v.period, first[1], first[0],
+		judge(std::abs(first[1] - first[0]) <= 4 && first[0] > v.period / 2));
 }
 
 template<class Side>
@@ -356,13 +379,16 @@ int main(int argc, char **argv)
 	{
 		{ "YM2612", 31, 1, [] { return new nuked_opn2; }, [] { return new y_opn; }, voice_opn,
 			[](ref_side &s) { s.write(0x27, 0x81); }, [](ref_side &s) { s.write(0x28, 0xf2); },
-			{ 24, 12 }, { 0, 14 }, { 3, 7, 10, 15 }, { 40, 150, 600 } },
+			{ 24, 12 }, { 0, 14 }, { 3, 7, 10, 15 }, { 40, 150, 600 }, false,
+			[](ref_side &s) { s.write(0x27, 0x01); s.write(0x27, 0x81); } },
 		{ "YM2151", 31, 1, make_nuked_opm, [] { return new y_opm; }, voice_opm,
 			[](ref_side &s) { s.write(0x14, 0x81); }, [](ref_side &s) { s.write(0x08, 0x78); },
-			{ 24, 12 }, { 0, 14 }, { 3, 7, 10, 15 }, { 40, 150, 600 } },
+			{ 24, 12 }, { 0, 14 }, { 3, 7, 10, 15 }, { 40, 150, 600 }, true,
+			[](ref_side &s) { s.write(0x14, 0x01); s.write(0x14, 0x81); } },
 		{ "YM3812", 15, 4, make_nuked_opl2, [] { return new y_opl; }, voice_opl,
 			[](ref_side &s) { s.write(0x08, 0x80); s.write(0x04, 0x01); }, [](ref_side &s) { s.write(0xb0, 0x32); },
-			{ 11, 6 }, { 0, 7 }, { 3, 7, 10, 15 }, { 40, 152, 600 } },
+			{ 11, 6 }, { 0, 7 }, { 3, 7, 10, 15 }, { 40, 152, 600 }, false,
+			[](ref_side &s) { s.write(0x04, 0x01); s.write(0x08, 0x80); } },
 	};
 	for (family const &x : f)
 	{
@@ -371,6 +397,7 @@ int main(int argc, char **argv)
 		held(x);
 		period1(x);
 		start(x);
+		late(x);
 	}
 	state<y_opn>(f[0]);
 	state<y_opm>(f[1]);
