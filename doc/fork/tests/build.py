@@ -53,6 +53,7 @@ TOOLS = {
     "y8950_64k_check": (["adpcmb/y8950_64k_check.cpp"], OPL, {}),
     "awm_probe": (["awm/awm_probe.cpp"], OPL, {}),
     "outputs_check": (["regress/outputs_check.cpp"], [], {}),
+    "phase_reset_check": (["regress/phase_reset_check.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp", "ymfm_opm.cpp", "ymfm_opz.cpp"], {}),
     "fm_hash": (["regress/fm_hash.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp", "ymfm_opm.cpp", "ymfm_opz.cpp", "ymfm_misc.cpp"], {}),
 }
 

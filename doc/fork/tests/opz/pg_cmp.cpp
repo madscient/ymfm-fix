@@ -8,11 +8,19 @@
 // fractional sub step, so its increment is not constant from sample to sample).
 // ymfm's increment is taken modulo 2^20 before the comparison.
 //
-// usage: opz_pg_cmp [ratio|fixed|kc|all] [worst-N]
+// usage: opz_pg_cmp [ratio|fixed|kc|dt|all] [worst-N]
 //   ratio: KC 0x0E 0x4A 0x7E, KF 0 and 32, MUL 0-15, FINE 0-15, DT1 = DT2 = 0
 //   fixed: FXR 0-7, FXF 0-15, FINE 0-15
 //   kc:    every KC, bits 1-0 of $30 0-3, $0A 00h and 04h; MUL 1, FINE 0 (#80 item 2)
-// For each mode prints how many settings give equal increments, how many are
+//   dt:    every KC (the unused note codes too), KF 0 and 63, DT1 0-7, DT2 0-3;
+//          MUL 1, FINE 0. Also compares the release rate with key scaling
+//          (eg_rateks) at KS 3 and RR 1, which is 6 + keycode, and does the same
+//          for fixed frequency mode (FXR 0-7, FXF 3). The 32 operators each get
+//          one of the 32 pairs of DT1 (FXR) and DT2; which cycle of the sample
+//          belongs to which operator is measured first, by changing one operator
+//          at a time. Prints the settings that differ per DT2; exit code 1 if
+//          there are any.
+// For each of the other modes prints how many settings give equal increments, how many are
 // within 0.1 %, the largest relative difference, the settings with MUL = 0 or
 // FXF = 0 and FINE >= 8 counted on their own (the case of #81), how many of the
 // unequal ones differ by a multiple of 2^16, and the worst-N settings (default 12).
@@ -40,6 +48,7 @@ static const double CLOCK = 3579545.0;
 struct lle_side
 {
 	ym2414_t *c;
+	uint32_t count = 0;
 	lle_side()
 	{
 		c = static_cast<ym2414_t *>(calloc(1, sizeof(ym2414_t)));
@@ -58,6 +67,7 @@ struct lle_side
 		{
 			OPZLLE_Clock(c, 0);
 			OPZLLE_Clock(c, 1);
+			count++;
 		}
 	}
 	// one bus access: /CS and /WR low for 8 master cycles, then 16 cycles high
@@ -95,6 +105,16 @@ struct lle_side
 		value = mx;
 		return mn == mx;
 	}
+	// pg_add and eg_rateks on each of the 64 cycles of a sample
+	void sample(uint32_t *step, int *rate)
+	{
+		for (int i = 0; i < 64; i++)
+		{
+			cycles(1);
+			step[count % 64] = uint32_t(c->pg_add[0]) & 0xfffff;
+			rate[count % 64] = c->eg_rateks;
+		}
+	}
 };
 
 struct ymfm_side
@@ -116,6 +136,22 @@ struct ymfm_side
 		for (int i = 0; i < samples; i++)
 			chip.generate(&o, 1);
 		return double(uint32_t(op->m_phase - p0)) / samples;
+	}
+	// the average phase increment and the release rate of each register offset
+	void all(double *step, int *rate, int samples)
+	{
+		ymfm::ym2414::output_data o;
+		uint32_t start[32];
+		chip.generate(&o, 1);
+		for (auto &op : chip.m_fm.m_operator)
+			start[op->opoffs()] = op->m_phase;
+		for (int i = 0; i < samples; i++)
+			chip.generate(&o, 1);
+		for (auto &op : chip.m_fm.m_operator)
+		{
+			step[op->opoffs()] = double(uint32_t(op->m_phase - start[op->opoffs()])) / samples;
+			rate[op->opoffs()] = op->m_cache.eg_rate[ymfm::EG_RELEASE];
+		}
 	}
 };
 
@@ -223,8 +259,120 @@ static result measure(lle_side &l, const setting &s)
 	return r;
 }
 
+// operator n gets DT1 (or FXR) n & 7 and DT2 n >> 3
+template<class Chip>
+static void program_dt(Chip &chip, bool fixed)
+{
+	chip.write(0x15, 0x01);
+	chip.write(0x0a, 0x00);
+	for (int op = 0; op < 32; op++)
+	{
+		chip.write(0x40 + op, ((op & 7) << 4) | (fixed ? 0x03 : 0x01));
+		chip.write(0x40 + op, 0x80);
+		chip.write(0x80 + op, 0xc0 | (fixed ? 0x20 : 0x00) | 0x1f);
+		chip.write(0xc0 + op, 0x20);                  // bit 5 = 1: reverb rate 0
+		chip.write(0xc0 + op, (op >> 3) << 6);
+		// YM2414-LLE replaces RR 0 with 11 while $15 bit 0 is 1, so use RR 1
+		chip.write(0xe0 + op, 0x01);
+	}
+}
+
+// find the cycle of the sample where each operator's pg_add and eg_rateks show
+static bool find_cycles(lle_side &l, int *step_at, int *rate_at)
+{
+	uint32_t step0[64], step1[64];
+	int rate0[64], rate1[64];
+	l.sample(step0, rate0);
+	for (int op = 0; op < 32; op++)
+	{
+		l.write(0x40 + op, ((op & 7) << 4) | 0x0f);
+		l.write(0xe0 + op, 0x0f);
+		l.sample(step1, rate1);
+		l.write(0x40 + op, ((op & 7) << 4) | 0x01);
+		l.write(0xe0 + op, 0x01);
+		int steps = 0, rates = 0;
+		for (int i = 0; i < 64; i++)
+		{
+			if (step1[i] != step0[i])
+				step_at[op] = i, steps++;
+			if (rate1[i] != rate0[i])
+				rate_at[op] = i, rates++;
+		}
+		// each operator has two cycles of the 64
+		if (steps != 2 || rates != 2)
+		{
+			printf("== dt: operator %02X shows on %d cycles of pg_add and %d of eg_rateks, not 2\n", op, steps, rates);
+			return false;
+		}
+	}
+	return true;
+}
+
+// returns the number of values that differ
+static int compare_dt(int worst)
+{
+	int total = 0;
+	int step_at[32], rate_at[32];
+	for (int fixed = 0; fixed < 2; fixed++)
+	{
+		lle_side l;
+		ymfm_side y;
+		program_dt(l, fixed);
+		program_dt(y, fixed);
+		for (int ch = 0; ch < 8; ch++)
+		{
+			l.write(0x28 + ch, 0x4a);
+			l.write(0x30 + ch, 0);
+		}
+		if (!fixed && !find_cycles(l, step_at, rate_at))
+			return 1;
+		int count[4] = { 0 }, step_diff[4] = { 0 }, rate_diff[4] = { 0 };
+		for (int kf : { 0, 63 })
+		{
+			for (int ch = 0; ch < 8; ch++)
+			{
+				l.write(0x30 + ch, kf << 2);
+				y.write(0x30 + ch, kf << 2);
+			}
+			for (int kc = 0; kc < 0x80; kc++)
+			{
+				for (int ch = 0; ch < 8; ch++)
+				{
+					l.write(0x28 + ch, kc);
+					y.write(0x28 + ch, kc);
+				}
+				uint32_t lstep[64];
+				double ystep[32];
+				int lrate[64], yrate[32];
+				l.sample(lstep, lrate);
+				y.all(ystep, yrate, fixed ? 4096 : 16);
+				for (int op = 0; op < 32; op++)
+				{
+					int dt2 = op >> 3;
+					double ls = lstep[step_at[op]], ys = std::fmod(ystep[op], 1048576.0);
+					int lr = lrate[rate_at[op]], yr = yrate[op];
+					count[dt2]++;
+					if ((ls != ys || lr != yr) && step_diff[dt2] + rate_diff[dt2] < worst)
+						printf("   %s KC=%02X KF=%2d %s=%d DT2=%d  step LLE %6.0f ymfm %9.2f  rate LLE %2d ymfm %2d\n",
+							fixed ? "fixed" : "ratio", kc, kf, fixed ? "FXR" : "DT1", op & 7, dt2, ls, ys, lr, yr);
+					step_diff[dt2] += (ls != ys);
+					rate_diff[dt2] += (lr != yr);
+				}
+			}
+		}
+		for (int dt2 = 0; dt2 < 4; dt2++)
+		{
+			printf("== dt %s DT2=%d: %d settings, phase increment differs %d, rate differs %d\n", fixed ? "fixed" : "ratio",
+				dt2, count[dt2], step_diff[dt2], rate_diff[dt2]);
+			total += step_diff[dt2] + rate_diff[dt2];
+		}
+	}
+	return total;
+}
+
 int main(int argc, char *argv[])
 {
+	int differ = 0;
 	std::string mode = argc > 1 ? argv[1] : "all";
 	int worst = argc > 2 ? atoi(argv[2]) : 12;
 	lle_side l;
@@ -264,5 +412,9 @@ int main(int argc, char *argv[])
 					}
 		report("kc", rs, worst);
 	}
-	return 0;
+	if (mode == "dt" || mode == "all")
+	{
+		differ += compare_dt(worst);
+	}
+	return differ != 0;
 }
