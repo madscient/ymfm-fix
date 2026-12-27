@@ -113,6 +113,9 @@ git merge upstream/main
   https://sites.google.com/site/undocumentedsoundchips/undocumented-tips/adsr-behavior-of-opll-series
 - sr4「FM音源 OPZのレジスタ解析」 http://sr4.sakura.ne.jp/fmsound/opz.html（`ymfm_opz.cpp` が参照しているページ）
 - TX81Z の回路図（SH1/SH2 から YM3012 を経て出力端子まで）
+- YM2164 の実チップの測定の記録（madscient/NukedEngine の `docs/CHANGELOG.md`、`3fe18ad`）
+  https://github.com/madscient/NukedEngine/blob/3fe18ad/docs/CHANGELOG.md
+- YM2164 と YM2151 の違い（MSX Assembly Page） http://map.grauw.nl/resources/sound/yamaha_ym2164.php
 
 実チップの試験の道具と手順は [madscient/FMEngineTest](https://github.com/madscient/FMEngineTest) の `dev/hwtest/`。
 

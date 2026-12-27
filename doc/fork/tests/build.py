@@ -37,6 +37,7 @@ TOOLS = {
     "opn2_port_cmp": (["opn2/port_cmp.cpp"], OPN, {"NUKED_OPN2_DIR": ["ym3438.c"]}),
     "ssgeg_eg_cmp": (["ssgeg/eg_cmp.cpp"], OPN, {"NUKED_OPN2_DIR": ["ym3438.c"]}),
     "opm_timer_cmp": (["timer/opm_cmp.cpp"], ["ymfm_opm.cpp"], {"NUKED_OPM_DIR": ["opm.c"]}),
+    "opp_cmp": (["opm/opp_cmp.cpp"], ["ymfm_opm.cpp"], {"NUKED_OPM_DIR": ["opm.c"]}),
     "opl_timer_cmp": (["timer/opl_cmp.cpp"], OPL, {"NUKED_OPL2_DIR": ["opl2.c"]}),
     "y8950_probe": (["adpcmb/y8950_probe.cpp"], OPL, {}),
     "ym2608_eos": (["adpcmb/ym2608_eos.cpp"], OPN, {}),
