@@ -108,7 +108,7 @@ git merge upstream/main
 | [nukeykt/YM2203-LLE](https://github.com/nukeykt/YM2203-LLE) | `817387f` | GPL-2.0+ | YM2203。同上 |
 | [nukeykt/YM2608-LLE](https://github.com/nukeykt/YM2608-LLE) | `7a2aca7` | GPL-2.0+ | YM2608・YM2610・YM2612。同上 |
 | [nukeykt/YMF276-LLE](https://github.com/nukeykt/YMF276-LLE) | `485fb53` | GPL-2.0+ | YMF276・YM3438。同上 |
-| [digital-sound-antiques/emu2413](https://github.com/digital-sound-antiques/emu2413) | `a1d5120`（ソースの表記は v1.6.4） | MIT | YM2413 系 |
+| [digital-sound-antiques/emu2413](https://github.com/digital-sound-antiques/emu2413) | `a1d5120`（ソースの表記は v1.6.4）。YM2420 は `cfcf038`（v1.7.1、2026-12-28） | MIT | YM2413 系 |
 
 ライセンスは、手元のクローンの `LICENSE` とソースの冒頭で見た（**確認済み（読解）**）。
 
@@ -122,6 +122,8 @@ git merge upstream/main
 - YM2164 の実チップの測定の記録（madscient/NukedEngine の `docs/CHANGELOG.md`、`3fe18ad`）
   https://github.com/madscient/NukedEngine/blob/3fe18ad/docs/CHANGELOG.md
 - YM2164 と YM2151 の違い（MSX Assembly Page） http://map.grauw.nl/resources/sound/yamaha_ym2164.php
+- YM2420 のレジスタの表（「YM2420の解析結果」） https://madscient.hatenablog.jp/entry/2013/07/10/032236
+- YM2420 の配置と、emu2413 への対応の説明 https://github.com/digital-sound-antiques/emu2413/pull/23
 
 実チップの試験の道具と手順は [madscient/FMEngineTest](https://github.com/madscient/FMEngineTest) の `dev/hwtest/`。
 
