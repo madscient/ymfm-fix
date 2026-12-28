@@ -48,6 +48,7 @@ TOOLS = {
     "opz_eg_cmp": (["opz/eg_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opz_out_cmp": (["opz/out_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opz_csm_cmp": (["opz/csm_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
+    "opz_ramp_cmp": (["opz/ramp_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opz_irq_cmp": (["opz/irq_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opll_eg_cmp": (["opll/eg_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
     "opll2_reg_cmp": (["opll/opll2_reg_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
