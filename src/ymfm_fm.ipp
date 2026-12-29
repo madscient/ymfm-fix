@@ -433,6 +433,10 @@ bool fm_operator<RegisterType>::prepare()
 	clock_keystate(uint32_t(m_keyon_live != 0));
 	m_keyon_live &= ~(1 << KEYON_CSM);
 
+	// test bits can play every operator, whatever its envelope
+	if ((RegisterType::EG_BYPASS_QUIET && m_regs.eg_bypass()) || m_regs.eg_level_reset())
+		return true;
+
 	// we're active until we're quiet after the release
 	return (m_env_state != (RegisterType::EG_HAS_REVERB ? EG_REVERB : EG_RELEASE) || m_env_attenuation < EG_QUIET);
 }
@@ -477,7 +481,7 @@ int32_t fm_operator<RegisterType>::compute_volume(uint32_t phase, uint32_t am_of
 	// the full sin wave
 
 	// early out if the envelope is effectively off
-	if (m_env_attenuation > EG_QUIET)
+	if (m_env_attenuation > EG_QUIET && !(RegisterType::EG_BYPASS_QUIET && m_regs.eg_bypass()))
 		return 0;
 
 	// get the absolute value of the sin, as attenuation, as a 4.8 fixed point value
@@ -678,6 +682,10 @@ void fm_operator<RegisterType>::clock_ssg_eg_state()
 template<class RegisterType>
 void fm_operator<RegisterType>::clock_envelope(uint32_t env_counter)
 {
+	// a test bit returns every envelope to full volume on every sample
+	if (m_regs.eg_level_reset())
+		m_env_attenuation = 0;
+
 	// handle attack->decay transitions
 	if (m_env_state == EG_ATTACK && m_env_attenuation == 0)
 		m_env_state = EG_DECAY;
@@ -952,12 +960,13 @@ void fm_channel<RegisterType>::output_2op(output_data &output, uint32_t rshift, 
 		// some OPL chips use the previous sample for modulation instead of
 		// the current sample
 		opmod = (RegisterType::MODULATOR_DELAY ? m_feedback[1] : op1value) >> 1;
-		result = m_op[1]->compute_volume(m_op[1]->phase() + opmod, am_offset) >> rshift;
+		result = m_op[1]->output_off() ? 0 : m_op[1]->compute_volume(m_op[1]->phase() + opmod, am_offset) >> rshift;
 	}
 	else
 	{
-		result = (RegisterType::MODULATOR_DELAY ? m_feedback[1] : op1value) >> rshift;
-		result += m_op[1]->compute_volume(m_op[1]->phase(), am_offset) >> rshift;
+		result = m_op[0]->output_off() ? 0 : (RegisterType::MODULATOR_DELAY ? m_feedback[1] : op1value) >> rshift;
+		if (!m_op[1]->output_off())
+			result += m_op[1]->compute_volume(m_op[1]->phase(), am_offset) >> rshift;
 		int32_t clipmin = -clipmax - 1;
 		result = clamp(result, clipmin, clipmax);
 	}
@@ -1111,7 +1120,7 @@ void fm_channel<RegisterType>::output_rhythm_ch6(output_data &output, uint32_t r
 
 	// compute the 14-bit volume/value of operator 2, which is the result
 	opmod = bitfield(m_regs.ch_algorithm(m_choffs), 0) ? 0 : (opout1 >> 1);
-	int32_t result = m_op[1]->compute_volume(m_op[1]->phase() + opmod, am_offset) >> rshift;
+	int32_t result = m_op[1]->output_off() ? 0 : m_op[1]->compute_volume(m_op[1]->phase() + opmod, am_offset) >> rshift;
 
 	// add to the output
 	add_to_output(m_choffs, output, result * 2);
@@ -1136,13 +1145,14 @@ void fm_channel<RegisterType>::output_rhythm_ch7(uint32_t phase_select, output_d
 	// and a combination of noise and the operator 13/17 phase select
 	// to compute the phase
 	uint32_t phase = (phase_select << 9) | (0xd0 >> (2 * (noise_state ^ phase_select)));
-	int32_t result = m_op[0]->compute_volume(phase, am_offset) >> rshift;
+	int32_t result = m_op[0]->output_off() ? 0 : m_op[0]->compute_volume(phase, am_offset) >> rshift;
 
 	// Snare Drum: this uses the envelope from operator 16 (channel 7),
 	// and a combination of noise and operator 13 phase to pick a phase
 	uint32_t op13phase = m_op[0]->phase();
 	phase = (0x100 << bitfield(op13phase, 8)) ^ (noise_state << 8);
-	result += m_op[1]->compute_volume(phase, am_offset) >> rshift;
+	if (!m_op[1]->output_off())
+		result += m_op[1]->compute_volume(phase, am_offset) >> rshift;
 	result = clamp(result, -clipmax - 1, clipmax);
 
 	// add to the output
@@ -1163,12 +1173,13 @@ void fm_channel<RegisterType>::output_rhythm_ch8(uint32_t phase_select, output_d
 	uint32_t am_offset = m_regs.lfo_am_offset(m_choffs);
 
 	// Tom Tom: this is just a single operator processed normally
-	int32_t result = m_op[0]->compute_volume(m_op[0]->phase(), am_offset) >> rshift;
+	int32_t result = m_op[0]->output_off() ? 0 : m_op[0]->compute_volume(m_op[0]->phase(), am_offset) >> rshift;
 
 	// Top Cymbal: this uses the envelope from operator 17 (channel 8),
 	// and the operator 13/17 phase select to compute the phase
 	uint32_t phase = 0x100 | (phase_select << 9);
-	result += m_op[1]->compute_volume(phase, am_offset) >> rshift;
+	if (!m_op[1]->output_off())
+		result += m_op[1]->compute_volume(phase, am_offset) >> rshift;
 	result = clamp(result, -clipmax - 1, clipmax);
 
 	// add to the output

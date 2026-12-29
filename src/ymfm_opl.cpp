@@ -240,6 +240,24 @@ static void opl_clock_noise(uint32_t &noise_lfsr)
 
 
 //-------------------------------------------------
+//  opl_hold_noise_and_lfo - hold the noise at 1
+//  and both LFOs at the start of their cycles,
+//  which for the PM LFO is the center on its way
+//  up; a test bit does this. The output of the
+//  noise generator here (bit 23) is the inverse
+//  of the chip's
+//-------------------------------------------------
+
+static void opl_hold_noise_and_lfo(uint32_t &noise_lfsr, uint16_t &lfo_am_counter, uint16_t &lfo_pm_counter, uint8_t &lfo_am)
+{
+	noise_lfsr &= 0x7fffff;
+	lfo_am_counter = 0;
+	lfo_pm_counter = 6*1024;
+	lfo_am = 0;
+}
+
+
+//-------------------------------------------------
 //  opl_lfo_pm_value - return the PM LFO value for
 //  a position of its counter
 //-------------------------------------------------
@@ -260,7 +278,7 @@ static int32_t opl_lfo_pm_value(uint32_t pm_counter)
 //  computations
 //-------------------------------------------------
 
-static int32_t opl_clock_noise_and_lfo(uint32_t &noise_lfsr, uint16_t &lfo_am_counter, uint16_t &lfo_pm_counter, uint8_t &lfo_am, uint32_t am_depth, uint32_t pm_depth)
+static int32_t opl_clock_noise_and_lfo(uint32_t &noise_lfsr, uint16_t &lfo_am_counter, uint16_t &lfo_pm_counter, uint8_t &lfo_am, uint32_t am_depth, uint32_t pm_depth, uint32_t fast)
 {
 	opl_clock_noise(noise_lfsr);
 
@@ -268,9 +286,13 @@ static int32_t opl_clock_noise_and_lfo(uint32_t &noise_lfsr, uint16_t &lfo_am_co
 
 	// the AM LFO has 210*64 steps; at a nominal 50kHz output,
 	// this equates to a period of 50000/(210*64) = 3.72Hz
-	uint32_t am_counter = lfo_am_counter++;
-	if (am_counter >= 210*64 - 1)
-		lfo_am_counter = 0;
+	uint32_t am_counter = lfo_am_counter;
+
+	// a test bit takes the steps that last 64 (AM) and 1024 (PM) samples on every
+	// sample instead; the samples are still counted below them
+	lfo_am_counter += (fast && bitfield(am_counter, 0, 6) != 0x3f) ? 0x41 : 1;
+	if (lfo_am_counter >= 210*64)
+		lfo_am_counter -= 210*64;
 
 	// low 8 bits are fractional; depth 0 is divided by 2, while depth 1 is times 2
 	int shift = 9 - 2 * am_depth;
@@ -280,14 +302,21 @@ static int32_t opl_clock_noise_and_lfo(uint32_t &noise_lfsr, uint16_t &lfo_am_co
 	lfo_am = ((am_counter < 105*64) ? am_counter : (210*64+63 - am_counter)) >> shift;
 
 	// the PM LFO has 8192 steps, or a nominal period of 6.1Hz
-	uint32_t pm_counter = lfo_pm_counter++;
+	uint32_t pm_counter = lfo_pm_counter;
+	lfo_pm_counter += (fast && bitfield(pm_counter, 0, 10) != 0x3ff) ? 0x401 : 1;
 	return opl_lfo_pm_value(pm_counter) >> (pm_depth ^ 1);
 }
 
 template<int Revision>
 int32_t opl_registers_base<Revision>::clock_noise_and_lfo()
 {
-	return opl_clock_noise_and_lfo(m_noise_lfsr, m_lfo_am_counter, m_lfo_pm_counter, m_lfo_am, lfo_am_depth(), lfo_pm_depth());
+	if (lfo_noise_hold())
+	{
+		opl_clock_noise(m_noise_lfsr);
+		opl_hold_noise_and_lfo(m_noise_lfsr, m_lfo_am_counter, m_lfo_pm_counter, m_lfo_am);
+		return 0;
+	}
+	return opl_clock_noise_and_lfo(m_noise_lfsr, m_lfo_am_counter, m_lfo_pm_counter, m_lfo_am, lfo_am_depth(), lfo_pm_depth(), lfo_fast());
 }
 
 
@@ -582,15 +611,9 @@ int32_t opll_registers::clock_noise_and_lfo()
 	// noise is the same as OPL
 	opl_clock_noise(m_noise_lfsr);
 
-	// a test bit holds both LFOs at the start of their cycles, which for the PM
-	// LFO is the center on its way up, and the noise at 1; the output of the
-	// noise generator here (bit 23) is the inverse of the chip's
 	if (lfo_noise_hold())
 	{
-		m_noise_lfsr &= 0x7fffff;
-		m_lfo_am_counter = 0;
-		m_lfo_pm_counter = 6*1024;
-		m_lfo_am = 0;
+		opl_hold_noise_and_lfo(m_noise_lfsr, m_lfo_am_counter, m_lfo_pm_counter, m_lfo_am);
 		return 0;
 	}
 
