@@ -582,11 +582,12 @@ int32_t opll_registers::clock_noise_and_lfo()
 	// noise is the same as OPL
 	opl_clock_noise(m_noise_lfsr);
 
-	// a test bit holds the noise at 1 and both LFOs at the start of their
-	// cycles, which for the PM LFO is the center on its way up
+	// a test bit holds both LFOs at the start of their cycles, which for the PM
+	// LFO is the center on its way up, and the noise at 1; the output of the
+	// noise generator here (bit 23) is the inverse of the chip's
 	if (lfo_noise_hold())
 	{
-		m_noise_lfsr |= 1;
+		m_noise_lfsr &= 0x7fffff;
 		m_lfo_am_counter = 0;
 		m_lfo_pm_counter = 6*1024;
 		m_lfo_am = 0;
