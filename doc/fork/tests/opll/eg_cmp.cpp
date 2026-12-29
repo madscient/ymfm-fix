@@ -1,7 +1,7 @@
 // YM2413 envelope generator, ymfm vs Nuked-OPLL (upstream issue #78 items 3 and 4,
 // and #68).
 //
-// usage: opll_eg_cmp [ksr|mod|rhythm|range|attack|all]
+// usage: opll_eg_cmp [ksr|mod|rhythm|phase|range|attack|all]
 //   ksr: KSR on the DP rate and the fixed release rates. Carrier of channel 0, user
 //        instrument, AR 15. Each fixed rate is run next to a control that reaches the
 //        same nominal rate through the instrument data:
@@ -19,6 +19,13 @@
 //        HH and TOM keyed (the modulators of channels 6, 7 and 8).
 //   rhythm: how fast HH and TOM (built-in data, EGT 0, RR 7 and RR 9) fall after key
 //        off, with SUS off and on: the samples from 12 dB to 36 dB.
+//   phase: which attack resets the phase. The two operators leave DP at different times,
+//        as their levels differ at the key on. Prints the samples since the phase of
+//        each operator was last reset (its phase divided by its step), 3000 samples
+//        after the last key on, and the difference between the two: 0 where both were
+//        reset together. User instrument on channels 0 and 7, then BD, and HH, SD, TOM
+//        and CYM with one of the two operators of the channel keyed again while the
+//        other stays keyed.
 //   range: the envelope's step and range (upstream issue #78 items 1 and 2). Carrier of
 //        channel 0, F-number 290, block 4, KSR 0:
 //          step:   DR 2 from 0 dB to 30 dB; the median step in dB and in samples
@@ -76,6 +83,8 @@ struct nuked_side
 		samples(2);
 	}
 	double eg_db(int ch, int op) const { return c.eg_level[slot[ch][op]] * 0.375; }
+	// the phases are kept one place later than the levels; find_slots() checks this
+	uint32_t phase(int ch, int op) const { return c.pg_phase[(slot[ch][op] + 1) % 18]; }
 };
 
 struct ymfm_side
@@ -99,6 +108,7 @@ struct ymfm_side
 	{
 		return chip.m_fm.debug_channel(ch)->debug_operator(op)->debug_eg_attenuation() * 0.09375;
 	}
+	uint32_t phase(int ch, int op) const { return chip.m_fm.debug_channel(ch)->debug_operator(op)->m_phase; }
 };
 
 // Nuked-OPLL keeps eg_level[] in the order the chip visits the operators. Find the
@@ -128,6 +138,26 @@ static bool find_slots(int slot[9][2])
 			if (moved != 1)
 			{
 				printf("slot search: channel %d operator %d moved %d slots\n", ch, op, moved);
+				return false;
+			}
+			// only this channel has an F-number, and only this operator has MUL 1
+			// (the other has MUL 0, half the step)
+			uint32_t before[18], step = 0;
+			int fastest = -1;
+			n.write(0x00, op == 0 ? 0x01 : 0x00);
+			n.write(0x01, op == 1 ? 0x01 : 0x00);
+			n.samples(2);
+			memcpy(before, n.c.pg_phase, sizeof(before));
+			n.samples(1);
+			for (int i = 0; i < 18; i++)
+				if (n.c.pg_phase[i] - before[i] > step)
+				{
+					step = n.c.pg_phase[i] - before[i];
+					fastest = i;
+				}
+			if (fastest != (found + 1) % 18)
+			{
+				printf("slot search: channel %d operator %d has its level in %d and its phase in %d\n", ch, op, found, fastest);
 				return false;
 			}
 			slot[ch][op] = found;
@@ -329,6 +359,115 @@ static int report_rhythm(int slot[9][2])
 		differ += bad;
 		rows++;
 		printf("   %s | %6d %6d  %10.3f%s\n", r.name, ns, ys, ratio, bad ? "  differs" : "");
+	}
+	printf("   %d of %d rows differ\n", differ, rows);
+	return differ;
+}
+
+struct phase_age { int mod, car; };
+
+// samples since each operator's phase was last reset; neither model wraps the phase
+// it keeps, so it can be divided by its step
+template<class Chip>
+static phase_age measure_age(Chip &c, int ch)
+{
+	uint32_t m = c.phase(ch, 0), k = c.phase(ch, 1);
+	c.samples(1);
+	uint32_t dm = c.phase(ch, 0) - m, dk = c.phase(ch, 1) - k;
+	return phase_age{ dm != 0 ? int(m / dm) : -1, dk != 0 ? int(k / dk) : -1 };
+}
+
+// user instrument; the level each operator has at the key on
+enum phase_level { AT_0DB, AT_24DB, SILENT };
+
+template<class Chip>
+static phase_age measure_phase(Chip &c, int ch, phase_level mod, phase_level car)
+{
+	// DR 8 and SL 8 for 24 dB; the modulator does not release, so it falls silent
+	// while keyed (EGT 0, RR 15), the carrier after the key off (RR 15)
+	c.write(0x00, mod == SILENT ? 0x01 : 0x21);   // KSR 0, MUL 1
+	c.write(0x01, 0x22);                          // EGT 1, KSR 0, MUL 2
+	c.write(0x02, 0x3f);
+	c.write(0x03, 0x00);
+	c.write(0x04, mod == AT_24DB ? 0xf8 : 0xf0);
+	c.write(0x05, car == AT_24DB ? 0xf8 : 0xf0);
+	c.write(0x06, mod == AT_24DB ? 0x80 : mod == SILENT ? 0x0f : 0x00);
+	c.write(0x07, car == AT_24DB ? 0x80 : car == SILENT ? 0x0f : 0x00);
+	c.write(0x30 + ch, 0x00);
+	c.write(0x10 + ch, 0x22);
+	c.write(0x20 + ch, 0x19);
+	c.samples(5000);
+	c.write(0x20 + ch, 0x09);
+	c.samples(100);
+	c.write(0x20 + ch, 0x19);
+	c.samples(3000);
+	return measure_age(c, ch);
+}
+
+// the keys in `first` for 200 samples, then those in `off` keyed off and on again
+template<class Chip>
+static phase_age measure_rhythm_phase(Chip &c, int ch, int first, int off)
+{
+	for (int i = 6; i < 9; i++)
+	{
+		c.write(0x10 + i, 0x20);
+		c.write(0x20 + i, (4 << 1) | 0x01);
+		c.write(0x30 + i, 0x00);
+	}
+	c.write(0x0e, 0x20);
+	c.samples(100);
+	c.write(0x0e, 0x20 | first);
+	c.samples(200);
+	c.write(0x0e, 0x20 | (first & ~off));
+	c.samples(100);
+	c.write(0x0e, 0x20 | first);
+	c.samples(3000);
+	return measure_age(c, ch);
+}
+
+static int report_phase(int slot[9][2])
+{
+	printf("== phase: samples since the phase was last reset, 3000 samples after the last key on\n");
+	printf("   case                           | Nuked  mod   car  diff | ymfm  mod   car  diff\n");
+	int differ = 0, rows = 0;
+	auto row = [&](const char *name, phase_age n, phase_age y) {
+		int nd = n.mod - n.car, yd = y.mod - y.car;
+		// reset together or not; where not, the two models' EG counters start at
+		// different points, and at the DP rates the steps repeat every 8 samples
+		bool bad = n.mod < 0 || n.car < 0 || y.mod < 0 || y.car < 0 || (std::abs(nd) <= 1) != (std::abs(yd) <= 1) || std::abs(nd - yd) > 16;
+		differ += bad;
+		rows++;
+		printf("   %-30s | %10d %5d %5d | %9d %5d %5d%s\n", name, n.mod, n.car, nd, y.mod, y.car, yd, bad ? "  differs" : "");
+	};
+	static const struct { const char *name; int ch; phase_level mod, car; } cases[] = {
+		{ "ch 0, mod leaves DP first", 0, AT_24DB, AT_0DB },
+		{ "ch 0, car leaves DP first", 0, AT_0DB, AT_24DB },
+		{ "ch 0, mod silent at key on", 0, SILENT, AT_0DB },
+		{ "ch 0, car silent at key on", 0, AT_0DB, SILENT },
+		{ "ch 7, mod leaves DP first", 7, AT_24DB, AT_0DB },
+	};
+	for (auto &r : cases)
+	{
+		nuked_side n;
+		memcpy(n.slot, slot, sizeof(n.slot));
+		ymfm_side y;
+		phase_age na = measure_phase(n, r.ch, r.mod, r.car);
+		row(r.name, na, measure_phase(y, r.ch, r.mod, r.car));
+	}
+	static const struct { const char *name; int ch, first, off; } drums[] = {
+		{ "rhythm BD", 6, 0x10, 0x10 },
+		{ "rhythm HH again, SD keyed", 7, 0x09, 0x01 },
+		{ "rhythm SD again, HH keyed", 7, 0x09, 0x08 },
+		{ "rhythm TOM again, CYM keyed", 8, 0x06, 0x04 },
+		{ "rhythm CYM again, TOM keyed", 8, 0x06, 0x02 },
+	};
+	for (auto &r : drums)
+	{
+		nuked_side n;
+		memcpy(n.slot, slot, sizeof(n.slot));
+		ymfm_side y;
+		phase_age na = measure_rhythm_phase(n, r.ch, r.first, r.off);
+		row(r.name, na, measure_rhythm_phase(y, r.ch, r.first, r.off));
 	}
 	printf("   %d of %d rows differ\n", differ, rows);
 	return differ;
@@ -679,6 +818,8 @@ int main(int argc, char *argv[])
 		differ += report_mod(slot);
 	if (mode == "rhythm" || mode == "all")
 		differ += report_rhythm(slot);
+	if (mode == "phase" || mode == "all")
+		differ += report_phase(slot);
 	if (mode == "range" || mode == "all")
 		differ += report_range(slot);
 	if (mode == "attack" || mode == "all")
