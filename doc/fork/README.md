@@ -115,7 +115,7 @@ git merge upstream/main
 資料：
 
 - Y8950 Application Manual（#76・#77 の本文に引用がある）
-- "ADSR behavior of OPLL series"
+- "EG differences between OPL and OPLL"
   https://sites.google.com/site/undocumentedsoundchips/undocumented-tips/adsr-behavior-of-opll-series
 - sr4「FM音源 OPZのレジスタ解析」 http://sr4.sakura.ne.jp/fmsound/opz.html（`ymfm_opz.cpp` が参照しているページ）
 - TX81Z の回路図（SH1/SH2 から YM3012 を経て出力端子まで）
