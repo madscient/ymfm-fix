@@ -122,6 +122,7 @@ public:
 	//      bool MODULATOR_DELAY: True if the modulator is delayed by 1 sample (OPL pre-OPL3)
 	//      bool EG_BYPASS_QUIET: True if eg_bypass() also plays operators whose envelope has run out (OPL)
 	//       bool EG_OUTPUT_GATE: True if an operator whose envelope has run out is shut off at the output, not in the operator (OPL pre-OPL3)
+	//     uint32_t CYMBAL_PHASE: The phase of the top cymbal within each half of the waveform (OPL3+ differs)
 	//
 	static constexpr bool DYNAMIC_OPS = false;
 	static constexpr bool EG_HAS_DEPRESS = false;
@@ -134,6 +135,7 @@ public:
 	static constexpr bool MODULATOR_DELAY = false;
 	static constexpr bool EG_BYPASS_QUIET = false;
 	static constexpr bool EG_OUTPUT_GATE = false;
+	static constexpr uint32_t CYMBAL_PHASE = 0x100;
 
 	// system-wide register defaults
 	uint32_t status_mask() const                     { return 0; } // OPL only
@@ -377,6 +379,9 @@ public:
 
 	// return a reference to our registers
 	RegisterType &regs() const { return m_regs; }
+
+	// return the current phase of one of our operators
+	uint32_t op_phase(uint32_t index) const { return m_op[index]->phase(); }
 
 	// simple getters for debugging
 	fm_operator<RegisterType> *debug_operator(uint32_t index) const { return m_op[index]; }
