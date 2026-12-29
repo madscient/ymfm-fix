@@ -128,6 +128,8 @@ public:
 	uint32_t status_mask() const                     { return 0; } // OPL only
 	uint32_t irq_reset() const                       { return 0; } // OPL only
 	uint32_t phase_reset() const                     { return 0; } // unknown on OPQ/OPX
+	uint32_t eg_bypass() const                       { return 0; } // OPLL only
+	uint32_t eg_timer_hold() const                   { return 0; } // OPLL only
 	uint32_t noise_enable() const                    { return 0; } // OPM only
 	uint32_t rhythm_enable() const                   { return 0; } // OPL only
 
