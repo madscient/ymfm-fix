@@ -8,7 +8,12 @@
 //                 but a channel that was never keyed on stays silent
 //          hold:  bit 1 stops the AM; afterwards the vibrato is at +13 cents 2.5 steps
 //                 (of 1024 samples) later and at -13 cents 6.5 steps later, and the AM
-//                 rises at 1.30 and falls at 1.65 cycles. The noise stays at 1
+//                 rises at 1.30 and falls at 1.65 cycles. The noise stays at 1: the
+//                 snare drum swings to one side of the silent level only, and the
+//                 hi-hat 2.1 to 3.2 times as far to that side as to the other. On the
+//                 chip that is the side to which a sine starts, taking into account that
+//                 the board of the recordings inverts one of the two outputs of the chip
+//                 (the tom starts to the other side than the melody, in 7 of 7)
 //          saw:   bit 3 turns the AM into a sawtooth of 128 samples. Written at 1.30
 //                 cycles the attenuation climbed and dropped back in 31 of 35 cases and
 //                 the other way round in 4; at 1.65 cycles the other way round in 14 of
@@ -96,6 +101,18 @@ struct ymfm_side
 	double eg_db() const { return chip.m_fm.debug_channel(0)->debug_operator(1)->debug_eg_attenuation() * 0.09375; }
 	double am_db() { return chip.m_fm.regs().lfo_am_offset(0) * 0.09375; }
 	uint32_t noise() { return chip.m_fm.regs().noise_state() & 1; }
+	// how far the rhythm output goes above and below the silent level
+	void drum_swing(int n, int &up, int &down)
+	{
+		ymfm::ym2413::output_data o;
+		up = down = 0;
+		for (int i = 0; i < n; i++)
+		{
+			chip.generate(&o, 1);
+			up = std::max(up, o.data[1]);
+			down = std::max(down, -o.data[1]);
+		}
+	}
 	int peak_of(int n) { peak = 0; samples(n); return peak; }
 	uint32_t moved(int n)
 	{
@@ -183,6 +200,29 @@ static void chip_full()
 	report(line, idle_before == 0 && idle == 0);
 }
 
+static void chip_drums()
+{
+	char line[128];
+	for (int drum = 0; drum < 2; drum++)
+	{
+		ymfm_side c;
+		c.write(0x0e, 0x20);
+		c.write(0x37, 0x00);
+		// the pitches of the recordings
+		c.write(0x17, 0x50);
+		c.write(0x27, 0x05);
+		c.write(0x18, 0xc0);
+		c.write(0x28, 0x01);
+		c.write(0x0f, 0x02);
+		c.samples(500);
+		c.write(0x0e, drum ? 0x28 : 0x21);
+		int up, down;
+		c.drum_swing(400, up, down);
+		snprintf(line, sizeof(line), "chip hold:  the %s swings %d up and %d down", drum ? "snare drum" : "hi-hat", up, down);
+		report(line, up > 100 && (drum ? down * 20 < up : down * 2 < up && down * 4 > up));
+	}
+}
+
 static const int AM_CYCLE = 210 * 64;
 
 static void chip_hold()
@@ -195,13 +235,13 @@ static void chip_hold()
 	c.write(0x0f, 0x02);
 	c.samples(100);
 	double lo = 99, hi = 0;
-	uint32_t ones = 1, centre = c.moved(1);
+	uint32_t moving = 0, noise = c.noise(), centre = c.moved(1);
 	for (int i = 0; i < 20000; i++)
 	{
 		c.samples(1);
 		lo = std::min(lo, c.am_db());
 		hi = std::max(hi, c.am_db());
-		ones &= c.noise();
+		moving |= c.noise() ^ noise;
 	}
 	c.write(0x0f, 0x00);
 	auto cents = [&] { return 1200 * std::log2(double(c.moved(1)) / centre); };
@@ -217,8 +257,8 @@ static void chip_hold()
 	double d = c.am_db();
 	c.samples(500);
 	double e = c.am_db();
-	snprintf(line, sizeof(line), "chip hold:  AM %.2f..%.2f dB and noise %s during", lo, hi, ones ? "1" : "running");
-	report(line, lo == hi && ones);
+	snprintf(line, sizeof(line), "chip hold:  AM %.2f..%.2f dB and noise %s during", lo, hi, moving ? "running" : "still");
+	report(line, lo == hi && !moving);
 	snprintf(line, sizeof(line), "chip hold:  %+.1f and %+.1f cents after 2.5 and 6.5 steps", up, down);
 	report(line, std::fabs(up - 13.0) < 0.5 && std::fabs(down + 13.0) < 0.5);
 	snprintf(line, sizeof(line), "chip hold:  AM %.2f to %.2f dB at 1.30 cycles, %.2f to %.2f dB at 1.65", a, b, d, e);
@@ -433,6 +473,7 @@ int main(int argc, char *argv[])
 	{
 		chip_full();
 		chip_hold();
+		chip_drums();
 		chip_saw();
 		chip_vib();
 		chip_rates();

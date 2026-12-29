@@ -103,9 +103,9 @@ git merge upstream/main
 | [nukeykt/Nuked-OPL2-Lite](https://github.com/nukeykt/Nuked-OPL2-Lite) | `f3209b0` | LGPL-2.1+ | YM3812。OPL のタイマーの参照に使った |
 | [nukeykt/Nuked-OPLL](https://github.com/nukeykt/Nuked-OPLL) | `1269cf5` | GPL-2.0+ | YM2413 系 |
 | [nukeykt/YM2414-LLE](https://github.com/nukeykt/YM2414-LLE) | `8f41d04` | GPL-2.0 | YM2414。ダイショットから起こしたゲート単位の模型 |
-| [nukeykt/YM3812-LLE](https://github.com/nukeykt/YM3812-LLE) | `a61c464` | GPL-2.0+ | YM3812。ダイショットから起こしたゲート単位の模型。テストレジスタの読解に使った（2026-12-28） |
+| [nukeykt/YM3812-LLE](https://github.com/nukeykt/YM3812-LLE) | `a61c464` | GPL-2.0+ | YM3812。ダイショットから起こしたゲート単位の模型。テストレジスタの読解と、`opl_test_cmp` の相手に使った |
 | [nukeykt/YMF262-LLE](https://github.com/nukeykt/YMF262-LLE) | `152ee10` | GPL-2.0+ | YMF262。同上 |
-| [nukeykt/YM2203-LLE](https://github.com/nukeykt/YM2203-LLE) | `817387f` | GPL-2.0+ | YM2203。同上 |
+| [nukeykt/YM2203-LLE](https://github.com/nukeykt/YM2203-LLE) | `817387f` | GPL-2.0+ | YM2203。模型の種類は同じ。テストレジスタの読解に使った（2026-12-28） |
 | [nukeykt/YM2608-LLE](https://github.com/nukeykt/YM2608-LLE) | `7a2aca7` | GPL-2.0+ | YM2608・YM2610・YM2612。同上 |
 | [nukeykt/YMF276-LLE](https://github.com/nukeykt/YMF276-LLE) | `485fb53` | GPL-2.0+ | YMF276・YM3438。同上 |
 | [digital-sound-antiques/emu2413](https://github.com/digital-sound-antiques/emu2413) | `a1d5120`（ソースの表記は v1.6.4）。YM2420 は `cfcf038`（v1.7.1、2026-12-28） | MIT | YM2413 系 |

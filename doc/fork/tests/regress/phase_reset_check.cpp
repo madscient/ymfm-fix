@@ -240,7 +240,7 @@ static family opz()
 	return f;
 }
 
-static family opl()
+static family opl(int skip)
 {
 	family f = {};
 	f.steady = { { 0x20, 0x21 }, { 0x23, 0x22 }, { 0x40, 0x10 }, { 0x43, 0x10 }, { 0x60, 0xf0 }, { 0x63, 0xf0 },
@@ -249,6 +249,7 @@ static family opl()
 	f.keyon = { { 0xb0, 0x32 } };
 	f.test = 0x01;
 	f.bit = 2;
+	f.skip = skip;
 	f.restart_output = true;
 	return f;
 }
@@ -282,14 +283,16 @@ int main()
 	wrong += check<ymfm::ym2612>("ym2612", opn());
 	wrong += check<ymfm::ym3438>("ym3438", opn());
 	wrong += check<ymfm::ymf276>("ymf276", opn());
-	wrong += check<ymfm::ym3526>("ym3526", opl());
-	wrong += check<ymfm::y8950>("y8950", opl());
-	wrong += check<ymfm::ym3812>("ym3812", opl());
-	wrong += check<ymfm::ymf262>("ymf262", opl());
-	wrong += check<ymfm::ymf289b>("ymf289b", opl());
+	// bit 0 gives full volume, and so does bit 4 from the YMF262 on; the bits for the
+	// LFOs do not reach this note. opl_test_cmp looks at all of them
+	wrong += check<ymfm::ym3526>("ym3526", opl(0x01));
+	wrong += check<ymfm::y8950>("y8950", opl(0x01));
+	wrong += check<ymfm::ym3812>("ym3812", opl(0x01));
+	wrong += check<ymfm::ymf262>("ymf262", opl(0x11));
+	wrong += check<ymfm::ymf289b>("ymf289b", opl(0x11));
 	// the YMF278B has no output from the first sample of a key on to compare with,
 	// as the FM samples it drops are not the same ones
-	family opl4 = opl();
+	family opl4 = opl(0x11);
 	opl4.restart_output = false;
 	wrong += check<ymfm::ymf278b>("ymf278b", opl4);
 	wrong += check<ymfm::ym2413>("ym2413", opll());

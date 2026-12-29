@@ -8,7 +8,7 @@ usage: python build.py <tool> [--ymfm DIR] [--out DIR] [--ref NAME=DIR ...]
 --out   output directory (default: <temp>/ymfm-fork-tests/<tool>)
 --ref   location of a reference implementation clone; the same names are also read
         from the environment (NUKED_OPN2_DIR, NUKED_OPM_DIR, NUKED_OPL2_DIR, NUKED_OPLL_DIR,
-        YM2414_LLE_DIR)
+        YM2414_LLE_DIR, YM3812_LLE_DIR, YMF262_LLE_DIR)
 
 The reference implementations are licensed under the GPL or the LGPL and are not part
 of this repository; they are compiled from the given clone. Every C++ translation unit
@@ -51,6 +51,7 @@ TOOLS = {
     "opz_ramp_cmp": (["opz/ramp_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opz_irq_cmp": (["opz/irq_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opl_pitch_cmp": (["opl/pitch_cmp.cpp"], OPL, {"NUKED_OPL2_DIR": ["opl2.c"], "NUKED_OPLL_DIR": ["opll.c"]}),
+    "opl_test_cmp": (["opl/test_cmp.cpp"], OPL, {"YM3812_LLE_DIR": ["fmopl2.c"], "YMF262_LLE_DIR": ["fmopl3.c"]}),
     "opll_eg_cmp": (["opll/eg_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
     "opll_reg_cmp": (["opll/reg_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
     "opll_test_cmp": (["opll/test_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
