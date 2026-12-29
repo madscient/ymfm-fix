@@ -33,11 +33,12 @@
 //         The drums are compared one by one, as those of the YM3812 core do not come out
 //         on the same sample as the notes
 //
-// Known from the LLE cores only, not measured on a chip: the drums, a key on or off while
-// a bit is set, and that an operator that has run out still modulates with bit 0. The top
-// cymbal is left out, and channel 9, whose phase the hi-hat uses too, has pitch 0, as ymfm
-// combines the two phases in another way than the cores do. The noise of ymfm is another
-// sequence, so the hi-hat and the snare drum are compared only while a bit holds it.
+// Known from the LLE cores only, not measured on a chip: the drums with a bit set, a key on
+// or off while a bit is set, and that an operator that has run out still modulates with
+// bit 0. The noise of ymfm is another sequence, so the hi-hat and the snare drum are
+// compared only while a bit holds it. The hi-hat is compared with the cymbal at pitch 0:
+// the cores give it the phase the cymbal had a sample before, and ymfm that of the same
+// sample.
 //
 // Exit code 1 if anything differs.
 #include <algorithm>
@@ -176,7 +177,15 @@ struct opl3_lle
 		for (int i = 0; i < 40; i++)
 			tick();
 	}
-	void write(int reg, int val) { bus((reg >> 8) * 2, reg & 255); bus((reg >> 8) * 2 + 1, val); }
+	void write(int reg, int val)
+	{
+		// without this a key on falls between the slots of the hi-hat and the cymbal, and
+		// starts the one a sample after the other
+		for (int i = 0; i < 40; i++)
+			tick();
+		bus((reg >> 8) * 2, reg & 255);
+		bus((reg >> 8) * 2 + 1, val);
+	}
 };
 
 template<class Chip>
@@ -423,7 +432,9 @@ static std::vector<tune> tunes()
 	// the modulator is the hi-hat or the tom, the carrier the snare drum or the cymbal
 	note snare_hihat = { 7, 600, 3, 0x22, 0x08, 0xf6, 0xf6, 0x23, 0x08, 0xf6, 0xf6, 0 };
 	note tom = { 8, 450, 3, 0x21, 0x3f, 0xf5, 0xf6, 0x22, 0x08, 0xf6, 0xf6, 0 };
-	note still = { 8, 0, 0, 0x21, 0x3f, 0xf5, 0xf6, 0x22, 0x3f, 0xf6, 0xf6, 0 };
+	note cymbal = { 8, 450, 3, 0x21, 0x08, 0xf5, 0xf6, 0x22, 0x3f, 0x06, 0xf6, 0 };
+	// without an attack, the key on only restarts the phase, which the cymbal uses too
+	note silent_hihat = { 7, 600, 3, 0x22, 0x3f, 0x06, 0xf6, 0x23, 0x3f, 0x06, 0xf6, 0 };
 	return {
 		{ "sine", { sine }, 0xc0, 0, 12, false },
 		{ "FM and additive", { fm, both }, 0xc0, 0, 12, false },
@@ -432,8 +443,10 @@ static std::vector<tune> tunes()
 		{ "key off while set", { fm, both }, 0xc0, 0, 6, false },
 		{ "bass drum", { bass }, 0xf0, 0, 12, false },
 		{ "tom", { tom }, 0xe4, 0, 12, false },
-		{ "snare drum", { snare_hihat, still }, 0xe8, 0, 12, true },
-		{ "hi-hat", { snare_hihat, still }, 0xe1, 0, 12, true },
+		{ "cymbal", { cymbal }, 0xe2, 0, 12, false },
+		{ "cymbal, both keys", { silent_hihat, cymbal }, 0xe3, 0, 12, false },
+		{ "snare drum", { snare_hihat }, 0xe8, 0, 12, true },
+		{ "hi-hat", { snare_hihat }, 0xe1, 0, 12, true },
 	};
 }
 
@@ -549,6 +562,9 @@ static void against(char const *name, bool opl3)
 				continue;
 			// these play every operator of the YMF262, the ones with noise too
 			if (opl3 && drum && (bit == 0x01 || bit == 0x10))
+				continue;
+			// the hi-hat, which is noise, sounds even without an attack
+			if (bit == 0x01 && drum && (t.bd & 0x01))
 				continue;
 			std::vector<event> e = events(t, opl3, bit);
 			Lle l;
