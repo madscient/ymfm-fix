@@ -263,6 +263,7 @@ static family opll()
 	f.keyon = { { 0x20, 0x19 } };
 	f.test = 0x0f;
 	f.bit = 2;
+	f.skip = 0x01;              // full volume
 	return f;
 }
 

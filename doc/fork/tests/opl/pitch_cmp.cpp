@@ -5,6 +5,7 @@
 //          both vibrato depths, what each of the 8 steps of the vibrato adds to the
 //          F-number, one F-number for which the sum exceeds 10 bits, and the pitch of
 //          notes in the lowest octaves, where the lowest bit of the F-number is lost.
+//          The same for a real YM2413, which has one depth and 9 bits of F-number.
 //   vib:   every F-number and block, multiplier 1, vibrato on, both depths, all 8 steps.
 //          The YM3812 against Nuked-OPL2-Lite, the YM2413 (one depth) against Nuked-OPLL.
 //   low:   every F-number, block and multiplier, vibrato off, same pairs.
@@ -212,6 +213,65 @@ static void chip_values(char const *name)
 	report((std::string(name) + " chip: lowest octaves").c_str(), count, wrong, moved);
 }
 
+static void opll_chip_values()
+{
+	ymfm_side<ymfm::ym2413> y;
+	uint32_t count = 0, wrong = 0, moved = 0;
+
+	// F-number, block, multiplier register, and what steps 0-7 add to twice the F-number.
+	// Mean of 3 recordings, rounded; none was more than 0.07 away from an integer. In block
+	// 0 the lowest bit of the sum is lost
+	static struct { int fnum, block, mult, add[8]; } const vib[] =
+	{
+		{  65, 7,  2, { 1, 0, 0,  0, -1,  0, 0, 0 } },
+		{ 131, 7,  2, { 2, 1, 0, -1, -2, -1, 0, 1 } },
+		{ 194, 6,  2, { 3, 1, 0, -1, -3, -1, 0, 1 } },
+		{ 260, 6,  2, { 4, 2, 0, -2, -4, -2, 0, 2 } },
+		{ 327, 6,  2, { 5, 2, 0, -2, -5, -2, 0, 2 } },
+		{ 386, 5,  2, { 6, 3, 0, -3, -6, -3, 0, 3 } },
+		{ 471, 5,  2, { 7, 3, 0, -3, -7, -3, 0, 3 } },
+		{ 509, 5,  2, { 7, 3, 0, -3, -7, -3, 0, 3 } },
+		{ 510, 5,  2, { 7, 3, 0, -3, -7, -3, 0, 3 } },
+		{ 511, 5,  2, { 7, 3, 0, -3, -7, -3, 0, 3 } },
+		{ 460, 1, 15, { 7, 3, 0, -3, -7, -3, 0, 3 } },
+		{ 460, 0, 15, { 6, 2, 0, -4, -8, -4, 0, 2 } },
+		{ 350, 0, 15, { 4, 2, 0, -2, -6, -2, 0, 2 } },
+	};
+	for (auto const &v : vib)
+	{
+		y.write(0x01, 0x60 | v.mult);
+		y.write(0x10, v.fnum & 255);
+		y.write(0x20, v.block << 1 | v.fnum >> 8);
+		for (int k = 0; k < 8; k++)
+		{
+			uint32_t want = (uint32_t(v.fnum * 2 + v.add[k]) << v.block) * s_mult[v.mult] / 2, got = y.increment(k);
+			count++;
+			moved += v.add[k] != 0;
+			if (got != want && wrong++ < 12 && s_verbose)
+				printf("   ym2413 F %3d block %d mult %2d step %d: %u, on the chip %u\n", v.fnum, v.block, v.mult, k, got, want);
+		}
+	}
+	report("ym2413 chip: vibrato", count, wrong, moved);
+
+	count = wrong = moved = 0;
+	for (int fnum = 510; fnum < 512; fnum++)
+	{
+		y.write(0x01, 0x20);
+		y.write(0x10, fnum & 255);
+		y.write(0x20, fnum >> 8);
+		double hz = y.increment(0) * (3579545.0 / 72) / (1 << 20);
+		count++;
+		moved += fnum & 1;
+		if (hz < 24.181 - 0.01 || hz > 24.181 + 0.01)
+		{
+			wrong++;
+			if (s_verbose)
+				printf("   ym2413 F %d block 0 multiplier 0: %.3f Hz, on the chip 24.181\n", fnum, hz);
+		}
+	}
+	report("ym2413 chip: lowest octave", count, wrong, moved);
+}
+
 //---- vib and low
 
 static void sweep(bool vib)
@@ -285,6 +345,7 @@ int main(int argc, char **argv)
 		chip_values<ymfm::y8950>("y8950");
 		chip_values<ymfm::ym3812>("ym3812");
 		chip_values<ymfm::ymf262>("ymf262");
+		opll_chip_values();
 	}
 	if (mode == "vib" || mode == "all")
 		sweep(true);

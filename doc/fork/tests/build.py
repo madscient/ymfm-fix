@@ -53,6 +53,7 @@ TOOLS = {
     "opl_pitch_cmp": (["opl/pitch_cmp.cpp"], OPL, {"NUKED_OPL2_DIR": ["opl2.c"], "NUKED_OPLL_DIR": ["opll.c"]}),
     "opll_eg_cmp": (["opll/eg_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
     "opll_reg_cmp": (["opll/reg_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
+    "opll_test_cmp": (["opll/test_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
     "opll2_reg_cmp": (["opll/opll2_reg_cmp.cpp"], OPL, {"NUKED_OPLL_DIR": ["opll.c"]}),
     "y8950_read_cmp": (["adpcmb/y8950_read_cmp.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp"], {}),
     "adpcmb_save_cmp": (["adpcmb/save_cmp.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp"], {}),
