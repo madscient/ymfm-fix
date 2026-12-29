@@ -20,8 +20,9 @@
 //   samples from the key off until the level reaches 256, and ymfm / YM2414-LLE.
 // reverb: what the release rate 0, $15 and the reverb rates do to all four operators,
 //   after a key off or while the key is held. The levels of each operator 10, 40 and
-//   110 ms after the event. Exit code 1 if any differs by more than REVERB_TOLERANCE,
-//   except where both are at -90 dB or lower.
+//   110 ms after the event. The last scenes key some operators on again or rewrite a
+//   register LATER_MS after the event, and read the levels after that. Exit code 1 if
+//   any differs by more than REVERB_TOLERANCE, except where both are at -90 dB or lower.
 //   With the argument "reverb" the tool runs only this section.
 // -v also prints both envelopes from 2 samples before to 24 samples after the key on,
 //   and every level of the reverb section.
@@ -256,7 +257,10 @@ static run play_release(int rr, int kc, double seconds)
 }
 
 static const int REVERB_TOLERANCE = 8;     // 0.75 dB
+static const int LATER_MS = 30;            // RR 11 at KC 4A passes -18 dB 11 ms after the key off
 static const int REVERB_SILENT = 960;      // -90 dB; ymfm stops at 992 for D1L 15, YM2414-LLE at 1023
+
+static const int WAIT_MS = -1;
 
 // rr, rate: M1 M2 C1 C2 (register order)
 struct reverb_scene
@@ -265,6 +269,8 @@ struct reverb_scene
 	int ch, mode15, ks, d1r, d2r, d1l, shift, start;
 	int rr[4], rate[4];
 	bool held;
+	std::vector<reg> later;   // $08 here keys on exactly the operators of its bits 3-6;
+	                          // WAIT_MS runs both chips for that many ms
 };
 
 static std::vector<reg> reverb_setup(const reverb_scene &s)
@@ -325,6 +331,34 @@ static void reverb_key(ymfm_side &y, const reverb_scene &s, bool on)
 	y.write(0x20 + s.ch, on ? 0xc7 : 0x87);
 }
 
+// writes to both chips at the same sample. The $08 write goes to the operators of ymfm
+// directly, because an ymfm without the fix of upstream issue #20 cannot key on some
+// operators of a channel only
+static void write_later(lle_side &l, ymfm_side &y, const reg &w)
+{
+	static const int KEY_BIT[4] = { 0x08, 0x20, 0x10, 0x40 };
+	if (w.r == WAIT_MS)
+	{
+		l.run_to(l.levels.size() + size_t(w.v * RATE / 1000));
+		return;
+	}
+	y.run_to(l.levels.size());
+	l.write(w.r, w.v);
+	if (w.r != 0x08)
+	{
+		y.write(w.r, w.v);
+		return;
+	}
+	int chnum = w.v & 7;
+	auto *ch = y.chip.m_fm.debug_channel(chnum);
+	uint32_t states = 0;
+	for (int k = 0; k < 4; k++)
+		if (w.v & KEY_BIT[ch->debug_operator(k)->m_opoffs >> 3])
+			states |= 1 << k;
+	ch->keyonoff(states, ymfm::KEYON_NORMAL, chnum);
+	y.chip.m_fm.m_modified_channels |= 1 << chnum;
+}
+
 // returns the number of levels that differ
 static int play_reverb(const reverb_scene &s, bool verbose)
 {
@@ -351,6 +385,13 @@ static int play_reverb(const reverb_scene &s, bool verbose)
 		y.run_to(event);
 		l.write(0x08, s.ch);
 		reverb_key(y, s, false);
+	}
+	if (!s.later.empty())
+	{
+		l.run_to(event + size_t(LATER_MS * RATE / 1000));
+		for (const reg &w : s.later)
+			write_later(l, y, w);
+		event = l.levels.size();
 	}
 
 	int bad = 0, worst = 0;
@@ -420,6 +461,23 @@ static int reverb_section(bool verbose)
 		{ "held, D1R 23, D1L 15, reverb 3, RR 0, $15 = 1", 0, 1, 0, 23, 0, 15, 0, 0, { 0, 0, 0, 0 }, { 3, 3, 3, 3 }, true },
 		{ "held, D2R 23, D1L 0, reverb 3, $15 = 1", 0, 1, 0, 0, 23, 0, 0, 0, { 15, 15, 15, 15 }, { 3, 3, 3, 3 }, true },
 		{ "held, D2R 0, D1R 23, D1L 5, reverb 3, $15 = 1", 0, 1, 0, 23, 0, 5, 0, 0, { 15, 15, 15, 15 }, { 3, 3, 3, 3 }, true },
+		{ "later: C2 keyed on again", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0x08, 0x40 } } },
+		{ "later: M1 keyed on again", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0x08, 0x08 } } },
+		{ "later: C1 keyed on again", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0x08, 0x10 } } },
+		{ "later: M2 keyed on again", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0x08, 0x20 } } },
+		{ "later: M2 and C2 keyed on again", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0x08, 0x60 } } },
+		{ "later: M1 and C1 keyed on again", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0x08, 0x18 } } },
+		{ "later: M2, C1 and C2 keyed on again", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0x08, 0x70 } } },
+		{ "later: all four keyed on again", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0x08, 0x78 } } },
+		{ "later: EG shift 0 to 1", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0xc0, 0x63 }, { 0xc8, 0x63 }, { 0xd0, 0x63 }, { 0xd8, 0x63 } } },
+		{ "later: EG shift 0 to 3", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0xc0, 0xe3 }, { 0xc8, 0xe3 }, { 0xd0, 0xe3 }, { 0xd8, 0xe3 } } },
+		{ "later: EG shift 1 to 0", 0, 1, 0, 0, 0, 0, 1, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0xc0, 0x23 }, { 0xc8, 0x23 }, { 0xd0, 0x23 }, { 0xd8, 0x23 } } },
+		{ "later: start -12 dB to -18 dB", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, false, { { 0xc0, 0x2b }, { 0xc8, 0x2b }, { 0xd0, 0x2b }, { 0xd8, 0x2b } } },
+		// while bit 0 of $15 is clear, YM2414-LLE takes a $C0 write with bit 5 set as D2R and
+		// DT2, so the reverb rates have to be written before
+		{ "later: $15 = 0, RR 11, C2 keyed on again, $15 = 1", 0, 1, 0, 0, 0, 0, 0, 0, { 4, 4, 4, 4 }, { 3, 3, 3, 3 }, false, { { 0x15, 0x00 }, { 0xe0, 0x0b }, { 0xe8, 0x0b }, { 0xf0, 0x0b }, { 0xf8, 0x0b }, { WAIT_MS, 30 }, { 0x08, 0x40 }, { 0x15, 0x01 } } },
+		{ "later: C2 keyed on again before it is down, RR 5", 0, 1, 0, 0, 0, 0, 0, 0, { 11, 11, 11, 5 }, { 3, 3, 3, 3 }, false, { { 0x08, 0x40 } } },
+		{ "later: key off after the reverb of a held note, EG shift 0 to 3", 0, 1, 0, 23, 0, 15, 0, 0, { 11, 11, 11, 11 }, { 3, 3, 3, 3 }, true, { { 0x08, 0x00 }, { 0xc0, 0xe3 }, { 0xc8, 0xe3 }, { 0xd0, 0xe3 }, { 0xd8, 0xe3 } } },
 	};
 	printf("== reverb (all four operators, KC 4A; levels in ymfm units)\n");
 	int bad = 0, n = 0;
