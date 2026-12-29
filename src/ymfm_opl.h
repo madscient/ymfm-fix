@@ -52,7 +52,12 @@ namespace ymfm
 //
 //      System-wide registers:
 //           01 xxxxxxxx Test register
+//              x------- Hold the LFOs and the noise [OPL/OPL2 only]
+//              ---x---- Return all envelopes to 0, step the LFOs on every sample [OPL3+ only]
+//              ----x--- Step the LFOs on every sample [OPL/OPL2 only]
 //              -----x-- Hold all phases in reset
+//              ------x- Hold the LFOs and the noise [OPL3+ only]
+//              -------x Force all operators to full volume
 //              --x----- Enable OPL compatibility mode [OPL2 only] (0 = enable)
 //           02 xxxxxxxx Timer A value (4 * OPN)
 //           03 xxxxxxxx Timer B value
@@ -133,6 +138,8 @@ public:
 	static constexpr uint32_t CSM_TRIGGER_MASK = ALL_CHANNELS;
 	static constexpr bool DYNAMIC_OPS = IsOpl3Plus;
 	static constexpr bool MODULATOR_DELAY = !IsOpl3Plus;
+	static constexpr bool EG_BYPASS_QUIET = true;
+	static constexpr bool EG_OUTPUT_GATE = !IsOpl3Plus;
 	static constexpr uint32_t CYMBAL_PHASE = IsOpl3Plus ? 0x80 : 0x100;
 	static constexpr uint8_t STATUS_TIMERA = 0x40;
 	static constexpr uint8_t STATUS_TIMERB = 0x20;
@@ -202,6 +209,10 @@ public:
 
 	// system-wide registers
 	uint32_t test() const                            { return byte(0x01, 0, 8); }
+	uint32_t eg_bypass() const                       { return bitfield(test(), 0); }
+	uint32_t lfo_noise_hold() const                  { return bitfield(test(), IsOpl3Plus ? 1 : 7); }
+	uint32_t lfo_fast() const                        { return bitfield(test(), IsOpl3Plus ? 4 : 3); }
+	uint32_t eg_level_reset() const                  { return IsOpl3Plus ? bitfield(test(), 4) : 0; }
 	uint32_t phase_reset() const                     { return bitfield(test(), 2); }
 	uint32_t waveform_enable() const                 { return IsOpl2 ? byte(0x01, 5, 1) : (IsOpl3Plus ? 1 : 0); }
 	uint32_t timer_a_value() const                   { return byte(0x02, 0, 8) * 4; } // 8->10 bits

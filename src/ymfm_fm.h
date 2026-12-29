@@ -116,6 +116,8 @@ public:
 	//           bool EG_HAS_SSG: True if the chip has SSG envelope support (OPN)
 	//     bool EG_LOW_PRECISION: True if the envelope has 7 bits of 0.375dB and is cut off near 48dB (OPLL)
 	//      bool MODULATOR_DELAY: True if the modulator is delayed by 1 sample (OPL pre-OPL3)
+	//      bool EG_BYPASS_QUIET: True if eg_bypass() also plays operators whose envelope has run out (OPL)
+	//       bool EG_OUTPUT_GATE: True if an operator whose envelope has run out is shut off at the output, not in the operator (OPL pre-OPL3)
 	//     uint32_t CYMBAL_PHASE: The phase of the top cymbal within each half of the waveform (OPL3+ differs)
 	//  uint32_t MODE_WRITE_DELAY: Master clocks before a mode register write takes effect
 	//
@@ -125,6 +127,8 @@ public:
 	static constexpr bool EG_HAS_SSG = false;
 	static constexpr bool EG_LOW_PRECISION = false;
 	static constexpr bool MODULATOR_DELAY = false;
+	static constexpr bool EG_BYPASS_QUIET = false;
+	static constexpr bool EG_OUTPUT_GATE = false;
 	static constexpr uint32_t CYMBAL_PHASE = 0x100;
 	static constexpr uint32_t MODE_WRITE_DELAY = 0;
 
@@ -132,7 +136,8 @@ public:
 	uint32_t status_mask() const                     { return 0; } // OPL only
 	uint32_t irq_reset() const                       { return 0; } // OPL only
 	uint32_t phase_reset() const                     { return 0; } // unknown on OPQ/OPX
-	uint32_t eg_bypass() const                       { return 0; } // OPLL only
+	uint32_t eg_bypass() const                       { return 0; } // OPL/OPLL only
+	uint32_t eg_level_reset() const                  { return 0; } // OPL3+ only
 	uint32_t eg_timer_hold() const                   { return 0; } // OPLL only
 	uint32_t noise_enable() const                    { return 0; } // OPM only
 	uint32_t timer_b_prescale() const                { return 16; } // 32 on OPP
@@ -221,6 +226,13 @@ public:
 
 	// compute operator volume
 	int32_t compute_volume(uint32_t phase, uint32_t am_offset) const;
+
+	// return true if the output of this operator is shut off while a test bit bypasses
+	// the envelope; it still modulates
+	bool output_off() const
+	{
+		return RegisterType::EG_OUTPUT_GATE && m_regs.eg_bypass() && m_env_state != EG_ATTACK && m_env_attenuation >= 0x3f0;
+	}
 
 	// compute volume for the OPM noise channel
 	int32_t compute_noise_volume(uint32_t am_offset) const;
