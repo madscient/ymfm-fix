@@ -145,8 +145,10 @@ static stream_result stream(uint32_t seed, bool convert)
 {
 	stream_result r = { 0, 0, 0, 0 };
 	std::mt19937 rng(seed);
-	ymfm_side<ymfm::ym2420> a(s_intf), c(s_intf);
-	ymfm_side<ymfm::ym2413> b(s_intf);
+	// one interface per chip: ymfm sends $3F through it, to the chip made last
+	ymfm::ymfm_interface host[3];
+	ymfm_side<ymfm::ym2420> a(host[0]), c(host[1]);
+	ymfm_side<ymfm::ym2413> b(host[2]);
 	int hi[9] = { 0 }, lo[9] = { 0 };
 	bool restored = false;
 	const int WRITES = 3000;
@@ -171,8 +173,9 @@ static stream_result stream(uint32_t seed, bool convert)
 		if (restored)
 			c.set(reg, val);
 
-		int area = reg & 0x30, chan = reg & 0x0f;
-		if (convert && (area == 0x10 || area == 0x20) && chan < 9)
+		// the addresses past the 9th channel reach channels 0-6
+		int area = reg & 0x30, chan = (reg & 0x0f) % 9;
+		if (convert && (area == 0x10 || area == 0x20))
 		{
 			(area == 0x10 ? hi : lo)[chan] = val;
 			int block = hi[chan] / 32;
