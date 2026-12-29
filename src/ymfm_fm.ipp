@@ -381,6 +381,7 @@ fm_operator<RegisterType>::fm_operator(fm_engine_base<RegisterType> &owner, uint
 	m_key_state(0),
 	m_keyon_live(0),
 	m_env_hold(false),
+	m_attack_started(false),
 	m_regs(owner.regs()),
 	m_owner(owner)
 {
@@ -402,6 +403,7 @@ void fm_operator<RegisterType>::reset()
 	m_key_state = 0;
 	m_keyon_live = 0;
 	m_env_hold = false;
+	m_attack_started = false;
 }
 
 
@@ -556,7 +558,11 @@ void fm_operator<RegisterType>::start_attack(bool is_restart)
 	// (but not when due to an SSG-EG restart except in certain cases
 	// managed directly by the SSG-EG code)
 	if (!is_restart)
-		m_phase = 0;
+	{
+		m_attack_started = true;
+		if (!m_regs.op_phase_sync(m_opoffs))
+			m_phase = 0;
+	}
 
 	// if the attack rate >= EG_ATTACK_FULL then immediately go to max attenuation
 	if (m_cache.eg_rate[EG_ATTACK] >= EG_ATTACK_FULL)
@@ -919,9 +925,22 @@ void fm_channel<RegisterType>::clock(uint32_t env_counter, int32_t lfo_raw_pm)
 	if (RegisterType::EG_HAS_CHANNEL_REVERB && m_op[3]->reverb_reached())
 		m_reverb = 3;
 
-	for (uint32_t opnum = 0; opnum < m_op.size(); opnum++)
-		if (m_op[opnum] != nullptr)
-			m_op[opnum]->clock(env_counter, lfo_raw_pm, bitfield(m_reverb, opnum >> 1) != 0);
+	// on the OPLL, the two operators leave DP and start their attacks at
+	// different times, but the start of the carrier's attack resets the phase
+	// of both; the carrier is clocked first so that they reset together
+	if (RegisterType::EG_HAS_DEPRESS)
+	{
+		m_op[1]->clock(env_counter, lfo_raw_pm, false);
+		if (m_op[1]->take_attack_started() && m_regs.op_phase_sync(m_op[0]->opoffs()))
+			m_op[0]->reset_phase();
+		m_op[0]->clock(env_counter, lfo_raw_pm, false);
+	}
+	else
+	{
+		for (uint32_t opnum = 0; opnum < m_op.size(); opnum++)
+			if (m_op[opnum] != nullptr)
+				m_op[opnum]->clock(env_counter, lfo_raw_pm, bitfield(m_reverb, opnum >> 1) != 0);
+	}
 
 /*
 useful temporary code for envelope debugging
