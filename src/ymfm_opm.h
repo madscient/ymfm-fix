@@ -124,6 +124,7 @@ public:
 	static constexpr uint32_t REGISTERS = 0x100;
 	static constexpr uint32_t DEFAULT_PRESCALE = 2;
 	static constexpr uint32_t EG_CLOCK_DIVIDER = 3;
+	static constexpr uint32_t MODE_WRITE_DELAY = 8; // ~8 master clocks for write synchronizer and IRQ clear propagation
 	static constexpr uint32_t CSM_TRIGGER_MASK = ALL_CHANNELS;
 	static constexpr bool EG_CSM_ATTACK = true;
 	static constexpr uint32_t REG_MODE = 0x14;
