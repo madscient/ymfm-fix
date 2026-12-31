@@ -333,7 +333,8 @@ static void reverb_key(ymfm_side &y, const reverb_scene &s, bool on)
 
 // writes to both chips at the same sample. The $08 write goes to the operators of ymfm
 // directly, because an ymfm without the fix of upstream issue #20 cannot key on some
-// operators of a channel only
+// operators of a channel only, and YM2414-LLE has bits 4 and 5 the other way round
+// from a real YM2414B (doc/fork/plan.md 1.2, E8); KEY_BIT is the order of YM2414-LLE
 static void write_later(lle_side &l, ymfm_side &y, const reg &w)
 {
 	static const int KEY_BIT[4] = { 0x08, 0x20, 0x10, 0x40 };

@@ -11,13 +11,16 @@
 // the layout ymfm uses instead: bits 4-2 = channel, bit 6 = operator 2.
 //
 // usage: opz_irq_cmp [-v]
-// For each channel, each operator (bit 3-6 of $08) and $15 bits 1-0 = 0 and 3:
+// For each channel, each operator (bits 4-3 of its address) and $15 bits 1-0 = 0 and 3:
 // key on all four operators of the channel with AR 31, D1R 0, RR 15, enable the
 // interrupt, key off the one operator and wait 10 ms. Then clear with $14 while
 // still enabled (it should come back), disable and clear again (it should
 // stay cleared). Compares, between the chips, whether the interrupt fired
 // before the key off (E), after it, came back, and stayed cleared; checks
-// ymfm's status bits 6-2 after firing and after the clear. Exit code 1 if any
+// ymfm's status bits 6-2 after firing and after the clear. Bits 4 and 5 of $08 key
+// operators 2 and 1 in YM2414-LLE and operators 1 and 2 on a real YM2414B
+// (doc/fork/plan.md 1.2, E8), so each side keys the operator off with its own bit;
+// an ymfm that has the bits as in YM2414-LLE differs. Exit code 1 if any
 // line differs or ymfm's status breaks the layout.
 #include <cstdint>
 #include <cstdio>
@@ -42,6 +45,7 @@ struct result
 
 struct lle_side
 {
+	static constexpr int KEY_BIT[4] = { 0x08, 0x20, 0x10, 0x40 };
 	ym2414_t *c;
 	lle_side()
 	{
@@ -93,6 +97,7 @@ struct intf_irq : ymfm::ymfm_interface
 
 struct ymfm_side
 {
+	static constexpr int KEY_BIT[4] = { 0x08, 0x10, 0x20, 0x40 };
 	intf_irq intf;
 	ymfm::ym2414 chip;
 	ymfm_side() : chip(intf) { chip.reset(); }
@@ -136,7 +141,7 @@ static result scene(Chip &c, int ch, int op, int special)
 	c.write(0x20 + ch, 0x47);                               // interrupt enabled
 	c.run_ms(1);
 	r.early = c.irq();
-	c.write(0x08, ((0x0f & ~(1 << op)) << 3) | ch);         // key off the one operator
+	c.write(0x08, (0x78 & ~Chip::KEY_BIT[op]) | ch);        // key off the one operator
 	c.run_ms(10);
 	r.fired = c.irq();
 	r.status = c.status();
@@ -170,7 +175,7 @@ int main(int argc, char *argv[])
 				bool ok = a.early == b.early && a.fired == b.fired && (!a.fired || (a.back == b.back && a.cleared == b.cleared));
 				if (b.fired)
 				{
-					int field = (ch << 2) | ((op == 1) ? 0x40 : 0);
+					int field = (ch << 2) | ((op == 2) ? 0x40 : 0);
 					ok = ok && b.status == (0x20 | field) && b.after == field;
 				}
 				bad += ok ? 0 : 1;
