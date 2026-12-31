@@ -262,6 +262,8 @@ public:
 	uint32_t op_waveform(uint32_t opoffs) const      { return byte(0x100, 4, 3, opoffs); } // fake
 	uint32_t op_fine(uint32_t opoffs) const          { return byte(0x100, 0, 4, opoffs); } // fake
 	uint32_t op_ramp_enable(uint32_t opoffs) const   { return byte(0x60, 7, 1, opoffs); }
+	uint32_t op_ramp_level(uint32_t opoffs) const    { return m_total_level[opoffs]; }
+	void set_op_ramp_level(uint32_t opoffs, uint32_t level) { m_total_level[opoffs] = uint16_t(level); }
 	uint32_t op_total_level(uint32_t opoffs) const   { return byte(0x60, 0, 7, opoffs); }
 	uint32_t op_ksr(uint32_t opoffs) const           { return byte(0x80, 6, 2, opoffs); }
 	uint32_t op_fix_mode(uint32_t opoffs) const      { return byte(0x80, 5, 1, opoffs); }
@@ -306,6 +308,7 @@ protected:
 	uint16_t m_phase_substep[OPERATORS];  // no longer used; kept so saved states keep their layout
 	int16_t m_lfo_waveform[4][LFO_WAVEFORM_LENGTH]; // LFO waveforms; AM in low 8, PM in upper 8
 	uint16_t m_waveform[WAVEFORMS][WAVEFORM_LENGTH]; // waveforms
+	uint16_t m_total_level[OPERATORS];    // where the ramps of the total levels have got to (7.3 format)
 };
 
 
