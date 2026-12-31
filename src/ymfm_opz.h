@@ -49,7 +49,7 @@ namespace ymfm
 // OPZ register map:
 //
 //      System-wide registers:
-//           08 -xxxx--- Key on/off operator mask
+//           08 -xxxx--- Key on/off operator mask (bit 4 = $68, bit 5 = $70)
 //              -----xxx Channel select
 //           09 xxxxxxxx Test register
 //              ----x--- Hold all phases in reset
