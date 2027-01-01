@@ -112,6 +112,7 @@ public:
 	//
 	// the following constants are uncommon:
 	//          bool DYNAMIC_OPS: True if ops/channel can be changed at runtime (OPL3+)
+	//  uint32_t EG_COUNTER_BITS: The size of the envelope counter, where too small for the slowest rates (OPN)
 	//       bool EG_HAS_DEPRESS: True if the chip has a DP ("depress"?) envelope stage (OPLL)
 	//        bool EG_HAS_REVERB: True if the chip has a faux reverb envelope stage (OPQ)
 	// bool EG_HAS_CHANNEL_REVERB: True if one operator switches its channel to the reverb rates (OPZ)
@@ -128,6 +129,7 @@ public:
 	// uint32_t TOTAL_LEVEL_RAMP_STOP: How far above a lower total level its ramp stops, in 1/8 steps (OPP; a real YM2414 reaches it)
 	//
 	static constexpr bool DYNAMIC_OPS = false;
+	static constexpr uint32_t EG_COUNTER_BITS = 16;
 	static constexpr bool EG_HAS_DEPRESS = false;
 	static constexpr bool EG_HAS_REVERB = false;
 	static constexpr bool EG_HAS_CHANNEL_REVERB = false;
