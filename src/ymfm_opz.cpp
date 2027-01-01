@@ -465,8 +465,10 @@ void opz_registers::cache_operator_data(uint32_t choffs, uint32_t opoffs, opdata
 	if (reverb != 0)
 		cache.eg_rate[EG_REVERB] = std::min<uint32_t>(effective_rate(reverb * 4 + 2, ksrval), cache.eg_rate[EG_REVERB]);
 
-	// set the envelope shift; TX81Z manual says operator 1 shift is fixed at "off"
-	cache.eg_shift = ((opoffs & 0x18) == 0) ? 0 : op_eg_shift(opoffs);
+	// set the envelope shift; the TX81Z keeps it off for its operator 1, which is
+	// the one at $D8-$DF here, but the chip has it for all four (YM2414-LLE, and
+	// a real YM2414 for that one)
+	cache.eg_shift = op_eg_shift(opoffs);
 }
 
 
