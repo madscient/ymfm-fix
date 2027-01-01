@@ -369,11 +369,12 @@ uint32_t opm_registers::compute_phase_step(uint32_t choffs, uint32_t opoffs, opd
 
 	cache_keycode(opoffs, cache, bitfield(eff_freq, 8, 5));
 
-	// convert to a frequency number
-	uint32_t phase_step = opm_key_code_to_phase_step(eff_freq, 0);
+	// convert to a frequency number; there is none in the gaps of the key code
+	uint32_t phase_step = (bitfield(eff_freq, 6, 2) == 3) ? 0 : opm_key_code_to_phase_step(eff_freq, 0);
 
-	// apply detune based on the keycode
-	phase_step += cache.detune;
+	// apply detune based on the keycode; the sum has 17 bits, and goes around if
+	// the detune is more than there was
+	phase_step = (phase_step + cache.detune) & 0x1ffff;
 
 	// apply frequency multiplier (which is cached as an x.1 value)
 	cache.lfo_pm_step = (phase_step * cache.multiple) >> 1;

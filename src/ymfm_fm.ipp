@@ -214,6 +214,40 @@ inline uint32_t opm_key_code_add(uint32_t block_freq, int32_t delta)
 
 
 //-------------------------------------------------
+//  opm_gap_key_code - apply PM and then the
+//  coarse detune to one of the keycodes in the
+//  gaps (3, 7, 11 and 15); they normally play as
+//  the next note, but the chip steps over a gap
+//  only when the addition crosses it, so some PM
+//  values leave them in a gap, and the result is
+//  then a keycode in a gap as well
+//-------------------------------------------------
+
+inline uint32_t opm_gap_key_code(uint32_t block_freq, int32_t pm, bool down, int32_t detune2_delta)
+{
+	// the semitones that the lower 2 bits of the keycode move by, including
+	// the carry or borrow of the fraction
+	uint32_t carry = bitfield(bitfield(pm, 0, 6) + bitfield(down ? ~block_freq : block_freq, 0, 6), 6);
+	if ((pm >> 6) % 3 + carry != (down ? 0 : 3))
+		return opm_key_code_add(opm_key_code_add(block_freq, down ? -pm : pm), detune2_delta);
+
+	// this one ends in a gap, unless it leaves the range
+	pm += (pm / 192) << 6;
+	int32_t result = block_freq + (down ? -pm : (pm + 64));
+	if (result < 0 || result >= 32 * 256)
+		result = (result < 0) ? 0 : (32 * 256 - 65);
+
+	// the coarse detune leaves it in a gap if it adds a multiple of 3 semitones
+	else if (((bitfield(result, 0, 6) + detune2_delta) >> 6) % 3 == 0)
+	{
+		result += detune2_delta + ((detune2_delta / 192) << 6);
+		return (result >= 32 * 256) ? (32 * 256 - 65) : result;
+	}
+	return opm_key_code_add(result, detune2_delta);
+}
+
+
+//-------------------------------------------------
 //  opm_effective_key_code - apply PM and then the
 //  coarse detune (DT2) to an OPM concatenated
 //  block, keycode and key fraction; the top 5
@@ -233,6 +267,8 @@ inline uint32_t opm_effective_key_code(uint32_t block_freq, uint32_t pm_sensitiv
 		//    0  >> 5,  >> 4,  >> 3,  >> 2,  >> 1,   << 1,   << 2
 		int32_t pm = (lfo_raw_pm < 0) ? ~lfo_raw_pm : lfo_raw_pm;
 		pm = (pm_sensitivity < 6) ? (pm >> (6 - pm_sensitivity)) : (pm << (pm_sensitivity - 5));
+		if (bitfield(block_freq, 6, 2) == 3)
+			return opm_gap_key_code(block_freq, pm, lfo_raw_pm < 0, detune2_delta);
 		block_freq = opm_key_code_add(block_freq, (lfo_raw_pm < 0) ? -pm : pm);
 	}
 	return opm_key_code_add(block_freq, detune2_delta);
