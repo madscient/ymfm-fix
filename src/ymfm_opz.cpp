@@ -463,33 +463,14 @@ void opz_registers::cache_operator_data(uint32_t choffs, uint32_t opoffs, opdata
 	cache.waveform = &m_waveform[op_waveform(opoffs)][0];
 
 	// get frequency from the channel
-	uint32_t block_freq = cache.block_freq = ch_block_freq(choffs);
+	cache.block_freq = ch_block_freq(choffs);
 
-	// compute the keycode: block_freq is:
-	//
-	//     BBBCCCCFFFFFF
-	//     ^^^^^
-	//
-	// the 5-bit keycode is the top 5 bits (block + top 2 bits of the key
-	// code) of the frequency after DT2 is added; to add it, remove the gaps
-	// in the key code, which leaves 3 semitones (192 counts) per keycode;
-	// in fixed frequency mode DT2 does not move the pitch, but it still
-	// moves the envelope rates (YM2414-LLE)
-	//
-	// QUESTION: YM2414-LLE takes the keycode after the LFO PM is added as
-	// well; is that audible?
-	uint32_t eff_freq = block_freq - (bitfield(block_freq, 8, 5) << 6) + opz_detune2_delta(op_detune2(opoffs));
-	uint32_t keycode = std::min<uint32_t>(eff_freq / 192, 31);
-
-	// detune adjustment
-	cache.detune = detune_adjustment(op_detune(opoffs), keycode);
-
-	// phase step, or PHASE_STEP_DYNAMIC if PM is active; this depends on
-	// block_freq, detune, and multiple, so compute it after we've done those;
-	// note that fix frequency mode is also treated as dynamic
-	if (!op_fix_mode(opoffs) && (ch_lfo_pm_depth(choffs) == 0 || ch_lfo_pm_sens(choffs) == 0))
-		cache.phase_step = compute_phase_step(choffs, opoffs, cache, 0);
-	else
+	// phase step, or PHASE_STEP_DYNAMIC if PM is active; detune and the
+	// envelope rates are filled in along with it, and it moves them when PM does
+	bool pm_active = (ch_lfo_pm_depth(choffs) != 0 && ch_lfo_pm_sens(choffs) != 0);
+	cache.lfo_pm = opdata_cache::LFO_PM_UNKNOWN;
+	cache.phase_step = compute_phase_step(choffs, opoffs, cache, pm_active ? current_lfo_pm() : 0);
+	if (pm_active)
 		cache.phase_step = opdata_cache::PHASE_STEP_DYNAMIC;
 
 	// total level, scaled by 8; this is where its ramp has got to
@@ -499,6 +480,21 @@ void opz_registers::cache_operator_data(uint32_t choffs, uint32_t opoffs, opdata
 	cache.eg_sustain = op_sustain_level(opoffs);
 	cache.eg_sustain |= (cache.eg_sustain + 1) & 0x10;
 	cache.eg_sustain <<= 5;
+
+	// set the envelope shift; TX81Z manual says operator 1 shift is fixed at "off"
+	cache.eg_shift = ((opoffs & 0x18) == 0) ? 0 : op_eg_shift(opoffs);
+}
+
+
+//-------------------------------------------------
+//  cache_keycode - fill the parts of the operator
+//  cache that depend on the keycode
+//-------------------------------------------------
+
+void opz_registers::cache_keycode(uint32_t opoffs, opdata_cache &cache, uint32_t keycode)
+{
+	// detune adjustment
+	cache.detune = detune_adjustment(op_detune(opoffs), keycode);
 
 	// determine KSR adjustment for enevlope rates
 	uint32_t ksrval = keycode >> (op_ksr(opoffs) ^ 3);
@@ -519,18 +515,34 @@ void opz_registers::cache_operator_data(uint32_t choffs, uint32_t opoffs, opdata
 	uint32_t reverb = op_reverb_rate(opoffs);
 	cache.eg_reverb = (reverb != 0 && extended_release() != 0 && op_release_rate(opoffs) != 0);
 	cache.eg_rate[EG_REVERB] = cache.eg_reverb ? effective_rate(reverb * 4 + 2, ksrval) : cache.eg_rate[EG_RELEASE];
-
-	// set the envelope shift; TX81Z manual says operator 1 shift is fixed at "off"
-	cache.eg_shift = ((opoffs & 0x18) == 0) ? 0 : op_eg_shift(opoffs);
 }
 
 
 //-------------------------------------------------
-//  compute_phase_step - compute the phase step
+//  compute_phase_step - compute the phase step,
+//  and what else depends on the keycode
 //-------------------------------------------------
 
-uint32_t opz_registers::compute_phase_step(uint32_t choffs, uint32_t opoffs, opdata_cache const &cache, int32_t lfo_raw_pm)
+uint32_t opz_registers::compute_phase_step(uint32_t choffs, uint32_t opoffs, opdata_cache &cache, int32_t lfo_raw_pm)
 {
+	// the channel picks one of the two LFOs; nothing changes before it takes its
+	// next step
+	lfo_raw_pm = int8_t(lfo_raw_pm >> (8 * ch_lfo_pm_select(choffs)));
+	if (lfo_raw_pm == cache.lfo_pm)
+		return cache.lfo_pm_step;
+	cache.lfo_pm = lfo_raw_pm;
+
+	// apply the PM and the coarse detune; block_freq is:
+	//
+	//     BBBCCCCFFFFFF
+	//     ^^^^^
+	//
+	// and the 5-bit keycode is the top 5 bits of the sum (block + top 2 bits
+	// of the key code); in fixed frequency mode they do not move the pitch, but
+	// they still move the envelope rates (YM2414-LLE)
+	uint32_t eff_freq = opm_effective_key_code(cache.block_freq, ch_lfo_pm_sens(choffs), lfo_raw_pm, opz_detune2_delta(op_detune2(opoffs)));
+	cache_keycode(opoffs, cache, bitfield(eff_freq, 8, 5));
+
 	// OPZ has a fixed frequency mode; it is unclear whether the
 	// detune and multiple parameters affect things
 
@@ -546,38 +558,16 @@ uint32_t opz_registers::compute_phase_step(uint32_t choffs, uint32_t opoffs, opd
 		uint32_t fix = op_fix_frequency(opoffs);
 		phase_step = (fix != 0) ? base * fix : base >> 1;
 		phase_step += (base * op_fine(opoffs)) >> 4;
-		return phase_step;
 	}
 	else
 	{
-		// start with coarse detune delta
-		int32_t delta = opz_detune2_delta(op_detune2(opoffs));
+		// convert to a frequency number; this translation is the same as OPM so
+		// just re-use that helper; there is none in the gaps of the key code
+		phase_step = (bitfield(eff_freq, 6, 2) == 3) ? 0 : opm_key_code_to_phase_step(eff_freq, 0);
 
-		// add in the PM delta of the LFO that the channel picks
-		uint32_t pm_sensitivity = ch_lfo_pm_sens(choffs);
-		if (pm_sensitivity != 0)
-		{
-			// raw PM value is -127..128 which is +/- 200 cents
-			// manual gives these magnitudes in cents:
-			//    0, +/-5, +/-10, +/-20, +/-50, +/-100, +/-400, +/-700
-			// this roughly corresponds to shifting the 200-cent value:
-			//    0  >> 5,  >> 4,  >> 3,  >> 2,  >> 1,   << 1,   << 2
-			// the chip shifts the magnitude, and then applies the sign
-			int32_t raw_pm = int8_t(lfo_raw_pm >> (8 * ch_lfo_pm_select(choffs)));
-			int32_t pm = (raw_pm < 0) ? ~raw_pm : raw_pm;
-			if (pm_sensitivity < 6)
-				pm >>= 6 - pm_sensitivity;
-			else
-				pm <<= pm_sensitivity - 5;
-			delta += (raw_pm < 0) ? -pm : pm;
-		}
-
-		// apply delta and convert to a frequency number; this translation is
-		// the same as OPM so just re-use that helper
-		phase_step = opm_key_code_to_phase_step(cache.block_freq, delta);
-
-		// apply detune based on the keycode
-		phase_step += cache.detune;
+		// apply detune based on the keycode; the sum has 17 bits, and goes
+		// around if the detune is more than there was
+		phase_step = (phase_step + cache.detune) & 0x1ffff;
 
 		// apply the multiple (0 means 0.5) and add fine/16 of the frequency;
 		// the two terms are truncated separately, as in nukeykt's YM2414-LLE,
@@ -587,8 +577,10 @@ uint32_t opz_registers::compute_phase_step(uint32_t choffs, uint32_t opoffs, opd
 		// on a real YM2414)
 		uint32_t multiple = op_multiple(opoffs);
 		uint32_t result = (multiple != 0) ? phase_step * multiple : phase_step >> 1;
-		return result + (((phase_step * op_fine(opoffs)) & 0xfffff) >> 4);
+		phase_step = result + (((phase_step * op_fine(opoffs)) & 0xfffff) >> 4);
 	}
+	cache.lfo_pm_step = phase_step;
+	return phase_step;
 }
 
 
