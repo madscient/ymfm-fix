@@ -46,11 +46,11 @@
 //
 // OPZ appears be bsaically OPM with a bunch of extra features.
 //
-// For starters, there are two LFO generators. I have presumed that they
-// operate identically since identical parameters are offered for each. I
-// have also presumed the effects are additive between them. The LFOs on
-// the OPZ have an extra "sync" option which apparently causes the LFO to
-// reset whenever a key on is received.
+// For starters, there are two LFO generators, which operate identically.
+// Each channel has one PM and one AM sensitivity, as on the OPM, and a bit
+// for each that picks the LFO it applies to. The LFOs on the OPZ have an
+// extra "sync" option which apparently causes the LFO to reset whenever a
+// key on is received.
 //
 // At the channel level, there is an additional 8-bit volume control. This
 // might work as an addition to total level, or some other way. Completely
@@ -124,22 +124,23 @@ opz_registers::opz_registers() :
 	}
 
 	// create the LFO waveforms; AM in the low 8 bits, PM in the upper 8
-	// waveforms are adjusted to match the pictures in the application manual
+	// the steps are those of YM2414-LLE, where PM is a sign and a magnitude of
+	// 7 bits, so its lower half is the upper half mirrored (-127 to 0)
 	for (uint32_t index = 0; index < LFO_WAVEFORM_LENGTH; index++)
 	{
 		// waveform 0 is a sawtooth
 		uint8_t am = index ^ 0xff;
-		uint8_t pm = index;
+		uint8_t pm = index + bitfield(index, 7);
 		m_lfo_waveform[0][index] = am | (pm << 8);
 
 		// waveform 1 is a square wave
 		am = bitfield(index, 7) ? 0 : 0xff;
-		pm = am ^ 0x80;
+		pm = bitfield(index, 7) ? -127 : 127;
 		m_lfo_waveform[1][index] = am | (pm << 8);
 
 		// waveform 2 is a triangle wave
-		am = bitfield(index, 7) ? (index << 1) : ((index ^ 0xff) << 1);
-		pm = bitfield(index, 6) ? am : ~am;
+		am = bitfield(index, 7) ? (index << 1) : (((index ^ 0xff) << 1) | 1);
+		pm = (bitfield(index, 6) ? am : ~am) + bitfield(index, 7);
 		m_lfo_waveform[2][index] = am | (pm << 8);
 
 		// waveform 3 is noise; it is filled in dynamically
@@ -223,15 +224,12 @@ bool opz_registers::write(uint16_t index, uint8_t data, uint32_t &channel, uint3
 	// special mappings:
 	//   0x16 -> 0x188 if bit 7 is set
 	//   0x19 -> 0x189 if bit 7 is set
-	//   0x38..0x3F -> 0x180..0x187 if bit 7 is set
 	//   0x40..0x5F -> 0x100..0x11F if bit 7 is set
 	//   0xC0..0xDF -> 0x120..0x13F if bit 5 is set
 	if (index == 0x17 && bitfield(data, 7) != 0)
 		m_regdata[0x188] = data;
 	else if (index == 0x19 && bitfield(data, 7) != 0)
 		m_regdata[0x189] = data;
-	else if ((index & 0xf8) == 0x38 && bitfield(data, 7) != 0)
-		m_regdata[0x180 + (index & 7)] = data;
 	else if ((index & 0xe0) == 0x40 && bitfield(data, 7) != 0)
 		m_regdata[0x100 + (index & 0x1f)] = data;
 	else if ((index & 0xe0) == 0xc0 && bitfield(data, 5) != 0)
@@ -360,9 +358,10 @@ int32_t opz_registers::clock_noise_and_lfo()
 	m_lfo_am[0] = ((ampm0 & 0xff) * lfo_am_depth()) >> 7;
 	m_lfo_am[1] = ((ampm1 & 0xff) * lfo2_am_depth()) >> 7;
 
-	// apply depth to the PM values and return them combined into two
-	int32_t pm0 = ((ampm0 >> 8) * int32_t(lfo_pm_depth())) >> 7;
-	int32_t pm1 = ((ampm1 >> 8) * int32_t(lfo2_pm_depth())) >> 7;
+	// apply depth to the PM values and return them combined into two; the
+	// division rounds towards 0, as the chip scales the magnitude
+	int32_t pm0 = ((ampm0 >> 8) * int32_t(lfo_pm_depth())) / 128;
+	int32_t pm1 = ((ampm1 >> 8) * int32_t(lfo2_pm_depth())) / 128;
 	return (pm0 & 0xff) | (pm1 << 8);
 }
 
@@ -374,15 +373,11 @@ int32_t opz_registers::clock_noise_and_lfo()
 
 uint32_t opz_registers::lfo_am_offset(uint32_t choffs) const
 {
-	// not sure how this works for real, but just adding the two
-	// AM LFOs together
-	uint32_t result = 0;
-
 	// shift value for AM sensitivity is [*, 0, 1, 2],
 	// mapping to values of [0, 23.9, 47.8, and 95.6dB]
 	uint32_t am_sensitivity = ch_lfo_am_sens(choffs);
-	if (am_sensitivity != 0)
-		result = m_lfo_am[0] << (am_sensitivity - 1);
+	if (am_sensitivity == 0)
+		return 0;
 
 	// QUESTION: see OPN note below for the dB range mapping; it applies
 	// here as well
@@ -390,11 +385,7 @@ uint32_t opz_registers::lfo_am_offset(uint32_t choffs) const
 	// raw LFO AM value on OPZ is 0-FF, which is already a factor of 2
 	// larger than the OPN below, putting our staring point at 2x theirs;
 	// this works out since our minimum is 2x their maximum
-	uint32_t am_sensitivity2 = ch_lfo2_am_sens(choffs);
-	if (am_sensitivity2 != 0)
-		result += m_lfo_am[1] << (am_sensitivity2 - 1);
-
-	return result;
+	return m_lfo_am[ch_lfo_am_select(choffs)] << (am_sensitivity - 1);
 }
 
 
@@ -438,7 +429,7 @@ void opz_registers::cache_operator_data(uint32_t choffs, uint32_t opoffs, opdata
 	// phase step, or PHASE_STEP_DYNAMIC if PM is active; this depends on
 	// block_freq, detune, and multiple, so compute it after we've done those;
 	// note that fix frequency mode is also treated as dynamic
-	if (!op_fix_mode(opoffs) && (lfo_pm_depth() == 0 || ch_lfo_pm_sens(choffs) == 0) && (lfo2_pm_depth() == 0 || ch_lfo2_pm_sens(choffs) == 0))
+	if (!op_fix_mode(opoffs) && (ch_lfo_pm_depth(choffs) == 0 || ch_lfo_pm_sens(choffs) == 0))
 		cache.phase_step = compute_phase_step(choffs, opoffs, cache, 0);
 	else
 		cache.phase_step = opdata_cache::PHASE_STEP_DYNAMIC;
@@ -509,7 +500,7 @@ uint32_t opz_registers::compute_phase_step(uint32_t choffs, uint32_t opoffs, opd
 		static const int16_t s_detune2_delta[4] = { 0, (600*64+50)/100, (781*64+50)/100, (950*64+50)/100 };
 		int32_t delta = s_detune2_delta[op_detune2(opoffs)];
 
-		// add in the PM deltas
+		// add in the PM delta of the LFO that the channel picks
 		uint32_t pm_sensitivity = ch_lfo_pm_sens(choffs);
 		if (pm_sensitivity != 0)
 		{
@@ -518,23 +509,14 @@ uint32_t opz_registers::compute_phase_step(uint32_t choffs, uint32_t opoffs, opd
 			//    0, +/-5, +/-10, +/-20, +/-50, +/-100, +/-400, +/-700
 			// this roughly corresponds to shifting the 200-cent value:
 			//    0  >> 5,  >> 4,  >> 3,  >> 2,  >> 1,   << 1,   << 2
+			// the chip shifts the magnitude, and then applies the sign
+			int32_t raw_pm = int8_t(lfo_raw_pm >> (8 * ch_lfo_pm_select(choffs)));
+			int32_t pm = (raw_pm < 0) ? -raw_pm : raw_pm;
 			if (pm_sensitivity < 6)
-				delta += int8_t(lfo_raw_pm) >> (6 - pm_sensitivity);
+				pm >>= 6 - pm_sensitivity;
 			else
-				delta += int8_t(lfo_raw_pm) << (pm_sensitivity - 5);
-		}
-		uint32_t pm_sensitivity2 = ch_lfo2_pm_sens(choffs);
-		if (pm_sensitivity2 != 0)
-		{
-			// raw PM value is -127..128 which is +/- 200 cents
-			// manual gives these magnitudes in cents:
-			//    0, +/-5, +/-10, +/-20, +/-50, +/-100, +/-400, +/-700
-			// this roughly corresponds to shifting the 200-cent value:
-			//    0  >> 5,  >> 4,  >> 3,  >> 2,  >> 1,   << 1,   << 2
-			if (pm_sensitivity2 < 6)
-				delta += int8_t(lfo_raw_pm >> 8) >> (6 - pm_sensitivity2);
-			else
-				delta += int8_t(lfo_raw_pm >> 8) << (pm_sensitivity2 - 5);
+				pm <<= pm_sensitivity - 5;
+			delta += (raw_pm < 0) ? -pm : pm;
 		}
 
 		// apply delta and convert to a frequency number; this translation is
@@ -587,22 +569,18 @@ std::string opz_registers::log_keyon(uint32_t choffs, uint32_t opoffs)
 	if (op_eg_shift(opoffs) != 0)
 		end += snprintf(&buffer[end], sizeof(buffer) - end, " egshift=%u", op_eg_shift(opoffs));
 
-	bool am = (lfo_am_depth() != 0 && ch_lfo_am_sens(choffs) != 0 && op_lfo_am_enable(opoffs) != 0);
+	uint32_t am_select = ch_lfo_am_select(choffs);
+	uint32_t am_depth = (am_select != 0) ? lfo2_am_depth() : lfo_am_depth();
+	bool am = (am_depth != 0 && ch_lfo_am_sens(choffs) != 0 && op_lfo_am_enable(opoffs) != 0);
 	if (am)
-		end += snprintf(&buffer[end], sizeof(buffer) - end, " am=%u/%02X", ch_lfo_am_sens(choffs), lfo_am_depth());
-	bool pm = (lfo_pm_depth() != 0 && ch_lfo_pm_sens(choffs) != 0);
+		end += snprintf(&buffer[end], sizeof(buffer) - end, " am%s=%u/%02X", (am_select != 0) ? "2" : "", ch_lfo_am_sens(choffs), am_depth);
+	uint32_t pm_select = ch_lfo_pm_select(choffs);
+	bool pm = (ch_lfo_pm_depth(choffs) != 0 && ch_lfo_pm_sens(choffs) != 0);
 	if (pm)
-		end += snprintf(&buffer[end], sizeof(buffer) - end, " pm=%u/%02X", ch_lfo_pm_sens(choffs), lfo_pm_depth());
-	if (am || pm)
+		end += snprintf(&buffer[end], sizeof(buffer) - end, " pm%s=%u/%02X", (pm_select != 0) ? "2" : "", ch_lfo_pm_sens(choffs), ch_lfo_pm_depth(choffs));
+	if ((am && am_select == 0) || (pm && pm_select == 0))
 		end += snprintf(&buffer[end], sizeof(buffer) - end, " lfo=%02X/%c", lfo_rate(), "WQTN"[lfo_waveform()]);
-
-	bool am2 = (lfo2_am_depth() != 0 && ch_lfo2_am_sens(choffs) != 0 && op_lfo_am_enable(opoffs) != 0);
-	if (am2)
-		end += snprintf(&buffer[end], sizeof(buffer) - end, " am2=%u/%02X", ch_lfo2_am_sens(choffs), lfo2_am_depth());
-	bool pm2 = (lfo2_pm_depth() != 0 && ch_lfo2_pm_sens(choffs) != 0);
-	if (pm2)
-		end += snprintf(&buffer[end], sizeof(buffer) - end, " pm2=%u/%02X", ch_lfo2_pm_sens(choffs), lfo2_pm_depth());
-	if (am2 || pm2)
+	if ((am && am_select != 0) || (pm && pm_select != 0))
 		end += snprintf(&buffer[end], sizeof(buffer) - end, " lfo2=%02X/%c", lfo2_rate(), "WQTN"[lfo2_waveform()]);
 
 	if (op_reverb_rate(opoffs) != 0)

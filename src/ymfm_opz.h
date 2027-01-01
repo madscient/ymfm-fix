@@ -84,10 +84,10 @@ namespace ymfm
 //        28-2F -xxxxxxx Key code
 //        30-37 xxxxxx-- Key fraction
 //              -------x Mono? mode
-//        38-3F 0xxx---- LFO PM sensitivity
-//              -----0xx LFO AM shift
-//              1xxx---- LFO #2 PM sensitivity
-//              -----1xx LFO #2 AM shift
+//        38-3F x------- PM comes from LFO (0) or LFO #2 (1)
+//              -xxx---- PM sensitivity
+//              -----x-- AM comes from LFO (0) or LFO #2 (1)
+//              ------xx AM shift
 //
 //     Per-operator registers (channel in address bits 0-2, operator in bits 3-4)
 //        40-5F 0xxx---- Detune value (0-7)
@@ -118,8 +118,6 @@ namespace ymfm
 //              ----xxxx Preset release rate (0-15)
 //      160-17F xx------ Envelope generator shift (0-3)
 //              -----xxx Reverb rate (0-7)
-//      180-187 -xxx---- LFO #2 PM sensitivity
-//              ---- xxx LFO #2 AM shift
 //          188 -xxxxxxx LFO #2 PM depth
 //          189 -xxxxxxx LFO PM depth
 //
@@ -234,8 +232,9 @@ public:
 	uint32_t ch_block_freq(uint32_t choffs) const    { return word(0x28, 0, 7, 0x30, 2, 6, choffs); }
 	uint32_t ch_lfo_pm_sens(uint32_t choffs) const   { return byte(0x38, 4, 3, choffs); }
 	uint32_t ch_lfo_am_sens(uint32_t choffs) const   { return byte(0x38, 0, 2, choffs); }
-	uint32_t ch_lfo2_pm_sens(uint32_t choffs) const  { return byte(0x180, 4, 3, choffs); } // fake
-	uint32_t ch_lfo2_am_sens(uint32_t choffs) const  { return byte(0x180, 0, 2, choffs); } // fake
+	uint32_t ch_lfo_pm_select(uint32_t choffs) const { return byte(0x38, 7, 1, choffs); }
+	uint32_t ch_lfo_am_select(uint32_t choffs) const { return byte(0x38, 2, 1, choffs); }
+	uint32_t ch_lfo_pm_depth(uint32_t choffs) const  { return ch_lfo_pm_select(choffs) ? lfo2_pm_depth() : lfo_pm_depth(); }
 
 	// per-operator registers
 	uint32_t op_detune(uint32_t opoffs) const        { return byte(0x40, 4, 3, opoffs); }
