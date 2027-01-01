@@ -48,9 +48,8 @@
 //
 // For starters, there are two LFO generators, which operate identically.
 // Each channel has one PM and one AM sensitivity, as on the OPM, and a bit
-// for each that picks the LFO it applies to. The LFOs on the OPZ have an
-// extra "sync" option which apparently causes the LFO to reset whenever a
-// key on is received.
+// for each that picks the LFO it applies to. The two "sync" bits of $1B
+// restart the LFOs at the moment they are written; a key on does not.
 //
 // At the channel level, there is an additional 8-bit volume control. This
 // might work as an addition to total level, or some other way. Completely
@@ -282,21 +281,20 @@ bool opz_registers::write(uint16_t index, uint8_t data, uint32_t &channel, uint3
 			m_regdata[0x160 + (index & 0x1f)] = data;
 	}
 
+	// the sync bits restart the LFOs once, when they are written
+	if (index == 0x1b)
+	{
+		if (bitfield(data, 4) != 0)
+			m_lfo_counter[0] = 0;
+		if (bitfield(data, 5) != 0)
+			m_lfo_counter[1] = 0;
+	}
+
 	// handle writes to the key on index
 	if ((index & 0xf8) == 0x20 && bitfield(index, 0, 3) == bitfield(m_regdata[0x08], 0, 3))
 	{
 		channel = bitfield(index, 0, 3);
 		opmask = ch_key_on(channel) ? 0xf : 0;
-
-		// according to the TX81Z manual, the sync option causes the LFOs
-		// to reset at each note on
-		if (opmask != 0)
-		{
-			if (lfo_sync())
-				m_lfo_counter[0] = 0;
-			if (lfo2_sync())
-				m_lfo_counter[1] = 0;
-		}
 		return true;
 	}
 	return false;
@@ -338,6 +336,11 @@ int32_t opz_registers::clock_noise_and_lfo()
 	uint32_t rate1 = lfo2_rate();
 	m_lfo_counter[0] += (0x10 | bitfield(rate0, 0, 4)) << bitfield(rate0, 4, 4);
 	m_lfo_counter[1] += (0x10 | bitfield(rate1, 0, 4)) << bitfield(rate1, 4, 4);
+
+	// a test bit holds both LFOs at the start of their cycles
+	if (lfo_reset())
+		m_lfo_counter[0] = m_lfo_counter[1] = 0;
+
 	uint32_t lfo0 = bitfield(m_lfo_counter[0], 22, 8);
 	uint32_t lfo1 = bitfield(m_lfo_counter[1], 22, 8);
 

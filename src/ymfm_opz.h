@@ -52,6 +52,7 @@ namespace ymfm
 //           08 -----xxx Load preset (not sure how it gets saved)
 //           09 xxxxxxxx Test register
 //              ----x--- Hold all phases in reset
+//              ------x- Hold both LFOs in reset
 //           0F x------- Noise enable
 //              ---xxxxx Noise frequency
 //           10 xxxxxxxx Timer A value (upper 8 bits)
@@ -70,8 +71,8 @@ namespace ymfm
 //           19 0xxxxxxx AM LFO depth
 //              1xxxxxxx PM LFO depth
 //           1B xx------ CT (2 output data lines)
-//              --x----- LFO #2 sync
-//              ---x---- LFO sync
+//              --x----- Restart LFO #2 (acts once, when written)
+//              ---x---- Restart LFO (same)
 //              ----xx-- LFO #2 waveform
 //              ------xx LFO waveform
 //
@@ -196,6 +197,7 @@ public:
 	// system-wide registers
 	uint32_t test() const                            { return byte(0x09, 0, 8); }
 	uint32_t phase_reset() const                     { return bitfield(test(), 3); }
+	uint32_t lfo_reset() const                       { return bitfield(test(), 1); }
 	uint32_t noise_frequency() const                 { return byte(0x0f, 0, 5); }
 	uint32_t noise_enable() const                    { return byte(0x0f, 7, 1); }
 	uint32_t timer_a_value() const                   { return word(0x10, 0, 8, 0x11, 0, 2); }
@@ -214,8 +216,6 @@ public:
 	uint32_t lfo_am_depth() const                    { return byte(0x19, 0, 7); }
 	uint32_t lfo_pm_depth() const                    { return byte(0x189, 0, 7); } // fake
 	uint32_t output_bits() const                     { return byte(0x1b, 6, 2); }
-	uint32_t lfo2_sync() const                       { return byte(0x1b, 5, 1); }
-	uint32_t lfo_sync() const                        { return byte(0x1b, 4, 1); }
 	uint32_t lfo2_waveform() const                   { return byte(0x1b, 2, 2); }
 	uint32_t lfo_waveform() const                    { return byte(0x1b, 0, 2); }
 
