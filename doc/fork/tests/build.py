@@ -53,6 +53,7 @@ TOOLS = {
     "opz_out_cmp": (["opz/out_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opz_csm_cmp": (["opz/csm_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opz_ramp_cmp": (["opz/ramp_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
+    "opz_lfo_cmp": (["opz/lfo_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opz_irq_cmp": (["opz/irq_cmp.cpp"], ["ymfm_opz.cpp"], {"YM2414_LLE_DIR": ["opz_lle.c"]}),
     "opl_pitch_cmp": (["opl/pitch_cmp.cpp"], OPL, {"NUKED_OPL2_DIR": ["opl2.c"], "NUKED_OPLL_DIR": ["opll.c"]}),
     "opl_rhythm_check": (["opl/rhythm_check.cpp"], OPL, {}),
