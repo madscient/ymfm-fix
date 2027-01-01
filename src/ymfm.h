@@ -305,6 +305,15 @@ struct ymfm_output
 		return *this;
 	}
 
+	// wrap all outputs around to a signed value of the given number of bits
+	ymfm_output &wrap(uint32_t bits)
+	{
+		int32_t half = 1 << (bits - 1);
+		for (uint32_t index = 0; index < NumOutputs; index++)
+			data[index] = ((data[index] + half) & (2 * half - 1)) - half;
+		return *this;
+	}
+
 	// run each output value through the floating-point processor
 	ymfm_output &roundtrip_fp()
 	{

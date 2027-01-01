@@ -805,8 +805,9 @@ void ym2414::generate(output_data *output, uint32_t numsamples)
 		// update the FM content; YM2414 is full 14-bit with no intermediate clipping
 		m_fm.output(output->clear(), 0, 32767, fm_engine::ALL_CHANNELS);
 
-		// unsure about YM2414 outputs; assume it is like YM2151
-		output->roundtrip_fp();
+		// the sum goes around at 18 bits and is then clamped to 16, as on the
+		// YM2151 (a real YM2414); assume that the DAC is like its one as well
+		output->wrap(18).roundtrip_fp();
 	}
 }
 
