@@ -65,7 +65,9 @@
 // a slower decay rate to produce a sort of faux reverb effect.
 //
 // The envelope generator also supports a 2-bit shift value, which can be
-// used to reduce the effect of the envelope attenuation.
+// used to reduce the effect of the envelope attenuation. It divides the
+// lowest level as well, so an operator with a shift of 1 to 3 does not go
+// silent after a key off; it stays at -48, -24 or -12dB.
 //
 // OPZ supports a "fixed frequency" mode for each operator, with a 3-bit
 // range and 4-bit frequency value, plus a 1-bit enable. Not sure how that
