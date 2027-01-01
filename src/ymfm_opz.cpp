@@ -125,23 +125,23 @@ opz_registers::opz_registers() :
 	}
 
 	// create the LFO waveforms; AM in the low 8 bits, PM in the upper 8
-	// the steps are those of YM2414-LLE, where PM is a sign and a magnitude of
-	// 7 bits, so its lower half is the upper half mirrored (-127 to 0)
+	// the steps are those of YM2414-LLE; see current_lfo_pm() for what a
+	// negative PM stands for
 	for (uint32_t index = 0; index < LFO_WAVEFORM_LENGTH; index++)
 	{
 		// waveform 0 is a sawtooth
 		uint8_t am = index ^ 0xff;
-		uint8_t pm = index + bitfield(index, 7);
+		uint8_t pm = index;
 		m_lfo_waveform[0][index] = am | (pm << 8);
 
 		// waveform 1 is a square wave
 		am = bitfield(index, 7) ? 0 : 0xff;
-		pm = bitfield(index, 7) ? -127 : 127;
+		pm = am ^ 0x80;
 		m_lfo_waveform[1][index] = am | (pm << 8);
 
 		// waveform 2 is a triangle wave
 		am = bitfield(index, 7) ? (index << 1) : (((index ^ 0xff) << 1) | 1);
-		pm = (bitfield(index, 6) ? am : ~am) + bitfield(index, 7);
+		pm = bitfield(index, 6) ? am : ~am;
 		m_lfo_waveform[2][index] = am | (pm << 8);
 
 		// waveform 3 is noise; it is filled in dynamically
@@ -379,25 +379,39 @@ int32_t opz_registers::clock_noise_and_lfo()
 
 	// fill in the noise entry 1 ahead of our current position; this
 	// ensures the current value remains stable for a full LFO clock
-	// and effectively latches the running value when the LFO advances
+	// and effectively latches the running value when the LFO advances; the
+	// noise is a random position in the sawtooth, which ties AM to PM
 	uint32_t lfo_noise = bitfield(m_noise_lfsr, 17, 8);
-	m_lfo_waveform[3][(lfo0 + 1) & 0xff] = lfo_noise | (lfo_noise << 8);
-	m_lfo_waveform[3][(lfo1 + 1) & 0xff] = lfo_noise | (lfo_noise << 8);
+	m_lfo_waveform[3][(lfo0 + 1) & 0xff] = m_lfo_waveform[0][lfo_noise];
+	m_lfo_waveform[3][(lfo1 + 1) & 0xff] = m_lfo_waveform[0][lfo_noise];
 
-	// fetch the AM/PM values based on the waveform; AM is unsigned and
-	// encoded in the low 8 bits, while PM signed and encoded in the upper
-	// 8 bits
-	int32_t ampm0 = m_lfo_waveform[lfo_waveform()][lfo0];
-	int32_t ampm1 = m_lfo_waveform[lfo2_waveform()][lfo1];
+	// fetch the AM values based on the waveform, which are unsigned and encoded
+	// in the low 8 bits; apply depth and store for later
+	m_lfo_am[0] = ((m_lfo_waveform[lfo_waveform()][lfo0] & 0xff) * lfo_am_depth()) >> 7;
+	m_lfo_am[1] = ((m_lfo_waveform[lfo2_waveform()][lfo1] & 0xff) * lfo2_am_depth()) >> 7;
 
-	// apply depth to the AM values and store for later
-	m_lfo_am[0] = ((ampm0 & 0xff) * lfo_am_depth()) >> 7;
-	m_lfo_am[1] = ((ampm1 & 0xff) * lfo2_am_depth()) >> 7;
+	return current_lfo_pm();
+}
 
-	// apply depth to the PM values and return them combined into two; the
-	// division rounds towards 0, as the chip scales the magnitude
-	int32_t pm0 = ((ampm0 >> 8) * int32_t(lfo_pm_depth())) / 128;
-	int32_t pm1 = ((ampm1 >> 8) * int32_t(lfo2_pm_depth())) / 128;
+
+//-------------------------------------------------
+//  current_lfo_pm - return the PM values of the
+//  two LFOs, with the depth applied, combined
+//  into one; the chip has a sign and a
+//  magnitude, and a magnitude of 0 can have
+//  either sign, so a negative value here is the
+//  one's complement of its magnitude
+//-------------------------------------------------
+
+int32_t opz_registers::current_lfo_pm() const
+{
+	// PM is encoded in the upper 8 bits
+	int32_t pm0 = m_lfo_waveform[lfo_waveform()][bitfield(m_lfo_counter[0], 22, 8)] >> 8;
+	int32_t pm1 = m_lfo_waveform[lfo2_waveform()][bitfield(m_lfo_counter[1], 22, 8)] >> 8;
+	int32_t depth0 = lfo_pm_depth();
+	int32_t depth1 = lfo2_pm_depth();
+	pm0 = (pm0 < 0 && depth0 != 0) ? ~((~pm0 * depth0) >> 7) : ((pm0 * depth0) >> 7);
+	pm1 = (pm1 < 0 && depth1 != 0) ? ~((~pm1 * depth1) >> 7) : ((pm1 * depth1) >> 7);
 	return (pm0 & 0xff) | (pm1 << 8);
 }
 
@@ -550,7 +564,7 @@ uint32_t opz_registers::compute_phase_step(uint32_t choffs, uint32_t opoffs, opd
 			//    0  >> 5,  >> 4,  >> 3,  >> 2,  >> 1,   << 1,   << 2
 			// the chip shifts the magnitude, and then applies the sign
 			int32_t raw_pm = int8_t(lfo_raw_pm >> (8 * ch_lfo_pm_select(choffs)));
-			int32_t pm = (raw_pm < 0) ? -raw_pm : raw_pm;
+			int32_t pm = (raw_pm < 0) ? ~raw_pm : raw_pm;
 			if (pm_sensitivity < 6)
 				pm >>= 6 - pm_sensitivity;
 			else
