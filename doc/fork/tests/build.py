@@ -7,8 +7,8 @@ usage: python build.py <tool> [--ymfm DIR] [--out DIR] [--ref NAME=DIR ...]
         checkout to run the same tool against another version of ymfm.
 --out   output directory (default: <temp>/ymfm-fork-tests/<tool>)
 --ref   location of a reference implementation clone; the same names are also read
-        from the environment (NUKED_OPN2_DIR, NUKED_OPM_DIR, NUKED_OPL2_DIR, NUKED_OPLL_DIR,
-        YM2414_LLE_DIR, YM3812_LLE_DIR, YMF262_LLE_DIR)
+        from the environment (NUKED_OPN2_DIR, NUKED_OPM_DIR, NUKED_OPL2_DIR, NUKED_OPL3_DIR,
+        NUKED_OPLL_DIR, YM2414_LLE_DIR, YM3812_LLE_DIR, YMF262_LLE_DIR)
 
 The reference implementations are licensed under the GPL or the LGPL and are not part
 of this repository; they are compiled from the given clone. Every C++ translation unit
@@ -42,6 +42,9 @@ TOOLS = {
     "opl_timer_cmp": (["timer/opl_cmp.cpp"], OPL, {"NUKED_OPL2_DIR": ["opl2.c"]}),
     "csm_cmp": (["csm/csm_cmp.cpp", "csm/csm_refs.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp", "ymfm_opm.cpp"],
                 {"NUKED_OPN2_DIR": ["ym3438.c"], "NUKED_OPM_DIR": ["opm.c"], "NUKED_OPL2_DIR": ["opl2.c"]}),
+    "eg_decay_cmp": (["eg/decay_cmp.cpp", "eg/refs.cpp"], OPL + ["ymfm_opn.cpp", "ymfm_ssg.cpp", "ymfm_opm.cpp", "ymfm_opz.cpp"],
+                     {"NUKED_OPN2_DIR": ["ym3438.c"], "NUKED_OPM_DIR": ["opm.c"], "NUKED_OPL2_DIR": ["opl2.c"],
+                      "NUKED_OPL3_DIR": ["opl3.c"], "NUKED_OPLL_DIR": ["opll.c"], "YM2414_LLE_DIR": ["opz_lle.c"]}),
     "y8950_probe": (["adpcmb/y8950_probe.cpp"], OPL, {}),
     "ym2608_eos": (["adpcmb/ym2608_eos.cpp"], OPN, {}),
     "rsopna_shim": (["adpcmb/rsopna_shim.cpp"], OPN, {}),

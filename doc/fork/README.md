@@ -115,6 +115,7 @@ git merge upstream/main
 資料：
 
 - Y8950 Application Manual（#76・#77 の本文に引用がある）
+- YM2151・YM2413・Y8950・YMF278B のアプリケーションマニュアルの、速さごとの減衰時間の表（`plan.md` §1.12 の Q1）。YM2608 と YM3438 のマニュアルは、レジスタの章から後ろにこの表が無い
 - "EG differences between OPL and OPLL"
   https://sites.google.com/site/undocumentedsoundchips/undocumented-tips/adsr-behavior-of-opll-series
 - sr4「FM音源 OPZのレジスタ解析」 http://sr4.sakura.ne.jp/fmsound/opz.html（`ymfm_opz.cpp` が参照しているページ）

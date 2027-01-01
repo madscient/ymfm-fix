@@ -17,7 +17,8 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 - `--ymfm` を省くと、このリポジトリの `src/` で組む。別の版の ymfm（上流の `81aec25` のクローンなど）の `src/` を渡すと、
   同じ道具で版どうしを比べられる
 - 参照実装の場所は `--ref` か環境変数で渡す。名前は `NUKED_OPN2_DIR`（nukeykt/Nuked-OPN2）、`NUKED_OPM_DIR`
-  （nukeykt/Nuked-OPM）、`NUKED_OPL2_DIR`（nukeykt/Nuked-OPL2-Lite）、`NUKED_OPLL_DIR`（nukeykt/Nuked-OPLL）、
+  （nukeykt/Nuked-OPM）、`NUKED_OPL2_DIR`（nukeykt/Nuked-OPL2-Lite）、`NUKED_OPL3_DIR`（nukeykt/Nuked-OPL3）、
+  `NUKED_OPLL_DIR`（nukeykt/Nuked-OPLL）、
   `YM2414_LLE_DIR`（nukeykt/YM2414-LLE）、`YM3812_LLE_DIR`（nukeykt/YM3812-LLE）、`YMF262_LLE_DIR`（nukeykt/YMF262-LLE）
 - 出力先を省くと `<一時ディレクトリ>/ymfm-fork-tests/<道具>`。最後の行に実行ファイルのパスが出る
 - Windows では vswhere で MSVC を探す（`VCVARS64` に vcvars64.bat を渡しても、開発者用のプロンプトから走らせてもよい）。
@@ -35,6 +36,7 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 | `opz_timer_cmp` | YM2414 のタイマー A・B のあふれの間隔を、YM2414-LLE と並べる。タイマー A は `$11` の 2 ビットだけで周期を作る（模型が `$10` の書き込みを拾わないため）。違えば終了コード 1 | `plan.md` §1.2 の E7 |
 | `opp_cmp` | YM2164 が YM2151 と違う所を、実チップの測定値と Nuked-OPM に並べる。`timer`：タイマー A・B の 1 カウント。`test`：01h と 09h のどちらの bit1 で LFO が止まるか。`ramp`：TL を bit7 = 1 で書いたときの速さと、止まる位置。乱数の書き込みで TL の今の値を Nuked-OPM と標本ごとに比べ、動いている途中の状態の保存も見る。`fill`：09h の bit4 で塗られた後の音の高さ（Nuked-OPM は実チップと違う値で塗るので、判定に使わない）。`keycode`：DT2 を使うときの位相の増分と KSR（YM2151 も同じ）。`common`：上の働きを使わない書き込みで、ymfm の `ym2164` と `ym2151` の音が同じか。引数は `[timer\|test\|ramp\|fill\|keycode\|common\|all]`。食い違いがあれば終了コード 1（上流の `7c14828` は 20 項目。`common` は通る）。約 10 秒 | `plan.md` §1.8 |
 | `opl_timer_cmp` | OPL のタイマー 1 と、AdLib の検出の列。ymfm（ym3812・ymf262）と Nuked-OPL2-Lite | #73 |
+| `eg_decay_cmp` | いちばん遅い速さの EG と、減衰の終わり方を、7 系統（YM2151・YM2164・YM2414・YM2612・YM3812・YMF262・YM2413）で参照実装と並べる。`decay`：速さ 2〜9（OPL 系と OPLL は 4〜11）で、模様がちょうど何周かする間に下がった段の数。`attack`：同じ速さのアタックで動いた回数。`sustain`：減衰を DR 0 で止めておいて SL を 9 dB に書き換え、DR を戻したとき、どの大きさから先が止まらずに下がり続けるか。引数は系統の名前（`opm opp opz opn opl2 opl3 opll`、省くと全部）。OPN だけは段の数の差を 1 まで許す（時計の一巡が 4095 のため）。食い違いがあれば終了コード 1。`opz` が約 40 秒、ほかは 1〜10 秒 | `plan.md` §1.12 の Q1・Q2 |
 | `csm_cmp` | CSM のキーオンを、YM2612・YM2151・YM3812 で、Nuked-OPN2・Nuked-OPM・Nuked-OPL2-Lite と並べる。設定を書いた後は何も書かず、タイマーのあふれだけで鳴らす。`pulse`：AR が最大の 24 設定で、アタックの回数、リリースでない標本の数、レベル。`held`：レジスタのキーオンの間は、あふれで変わらないこと。`period1`：毎標本のあふれでは鳴り続けること。`state`：あふれの直後に保存した状態から続けて、同じ音になること。`slow`：AR が最大でない設定。`start`：タイマーの始動の直後もキーオンすること。`late`：動いているタイマーに CSM のビットだけを足しても、次のあふれまでキーオンしないこと。参照実装が実チップと違う所（YM2151 の `slow` と YM3812 の `start`）は、実チップの答えで判定する。`-v` で全部の設定を出す。食い違いがあれば終了コード 1。約 3 秒 | #97、#100、AD・AE（`plan.md` §1.6） |
 | `y8950_probe` | #76・#77 の手順（`$0F` の読み出し、`$08` の bit0・bit1 で読まれる番地とアクセス種別）と、EOS の解除 | #40、#76、#77 |
 | `y8950_read_cmp` | Y8950 の `$0F`（ADPCM-DATA）を読んだ結果を、同じ手順の YM2608 の `$108` と比べる（返る値、BRDY・EOS、外部メモリの読み出しの番地）。メモリの読み出しのモードを 5 通りと、メモリに届かないモードを 3 通り。`-v` で両方の記録を出す。食い違いがあれば終了コード 1 | #77（`plan.md` §1.3 の F） |
@@ -74,6 +76,7 @@ python doc/fork/tests/build.py <道具> [--ymfm <ymfm の src>] [--out <出力�
 | `sweep_events.py` | 1 本の書き込み列を開始のずれを変えて走らせ、`events.py` の要約を並べる（#49） |
 | `inv50.py` | #50 の記録で、書き換えの前後に反転が食い違うサンプルの割合を出す |
 | `gen_modes.py` | SSG-EG の 1 つのモード（と、鳴っている途中の書き換え）を CH1 の S4 で鳴らす書き込み列を作る。`ssgeg_eg_cmp` の S4 の行で、ymfm と Nuked-OPN2 の実効の減衰量が食い違う標本を数える（L・Q、`plan.md` §1.6） |
+| `gen_rand.py` | CH1 の 4 つのオペレータに、乱数の D1R・D2R・SL・RR（と SSG-EG のモード）の音を鳴らす書き込み列を作る。鳴っている途中で SL を書き換えることもできる。`ssgeg_eg_cmp` の `|diff|>64` で、6 dB を超えて離れた標本を数える（`plan.md` §1.12 の Q2） |
 | `tl2writes.py` | FMEngineTest の実チップの試験のパッチの時刻表（`dev/hwtest/opzref/timeline.py` の出力）を `ssgeg_eg_cmp` の入力に直す。`ssgeg_eg_cmp` の WAV（`_ymfm.wav`・`_nuked.wav`）で、FMEngineTest の判定の道具の判別力を見る。書き込みの間隔は 32 周期（2 周期では Nuked-OPN2 が鳴らなかった） |
 
 `adpcmb/` の補助（Python）：
