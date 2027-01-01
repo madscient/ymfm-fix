@@ -590,8 +590,6 @@ std::string opz_registers::log_keyon(uint32_t choffs, uint32_t opoffs)
 		end += snprintf(&buffer[end], sizeof(buffer) - end, " rev=%u", op_reverb_rate(opoffs));
 	if (op_waveform(opoffs) != 0)
 		end += snprintf(&buffer[end], sizeof(buffer) - end, " wf=%u", op_waveform(opoffs));
-	if (noise_enable() && opoffs == 31)
-		end += snprintf(&buffer[end], sizeof(buffer) - end, " noise=1");
 
 	return buffer;
 }

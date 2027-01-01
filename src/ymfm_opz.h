@@ -53,8 +53,7 @@ namespace ymfm
 //           09 xxxxxxxx Test register
 //              ----x--- Hold all phases in reset
 //              ------x- Hold both LFOs in reset
-//           0F x------- Noise enable
-//              ---xxxxx Noise frequency
+//           0F ---xxxxx Noise frequency
 //           10 xxxxxxxx Timer A value (upper 8 bits)
 //           11 ------xx Timer A value (lower 2 bits)
 //           12 xxxxxxxx Timer B value
@@ -199,7 +198,7 @@ public:
 	uint32_t phase_reset() const                     { return bitfield(test(), 3); }
 	uint32_t lfo_reset() const                       { return bitfield(test(), 1); }
 	uint32_t noise_frequency() const                 { return byte(0x0f, 0, 5); }
-	uint32_t noise_enable() const                    { return byte(0x0f, 7, 1); }
+	uint32_t noise_enable() const                    { return 0; } // no noise channel, unlike the OPM
 	uint32_t timer_a_value() const                   { return word(0x10, 0, 8, 0x11, 0, 2); }
 	uint32_t timer_b_value() const                   { return byte(0x12, 0, 8); }
 	uint32_t csm() const                             { return 0; } // no CSM on the OPZ
