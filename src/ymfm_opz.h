@@ -53,8 +53,8 @@ namespace ymfm
 //              -----xxx Channel select
 //           09 xxxxxxxx Test register
 //              ----x--- Hold all phases in reset
-//           0F x------- Noise enable
-//              ---xxxxx Noise frequency
+//              ------x- Hold both LFOs in reset
+//           0F ---xxxxx Noise frequency
 //           10 xxxxxxxx Timer A value (upper 8 bits)
 //           11 ------xx Timer A value (lower 2 bits)
 //           12 xxxxxxxx Timer B value
@@ -65,7 +65,8 @@ namespace ymfm
 //              -----x-- Enable timer A
 //              ------x- Load timer B
 //              -------x Load timer A
-//           15 -------x Enable the reverb rates, and play release rate 0 as 11
+//           15 -------x Take the registers and bits that the YM2151 does not have
+//              -------x Enable the reverb rates, and play release rate 0 as 11
 //              ------xx 3: channels 6-7 watch operator 2 for the envelope interrupt
 //           16 xxxxxxxx LFO #2 frequency
 //           17 0xxxxxxx AM LFO #2 depth
@@ -74,8 +75,8 @@ namespace ymfm
 //           19 0xxxxxxx AM LFO depth
 //              1xxxxxxx PM LFO depth
 //           1B xx------ CT (2 output data lines)
-//              --x----- LFO #2 sync
-//              ---x---- LFO sync
+//              --x----- Restart LFO #2 (acts once, when written)
+//              ---x---- Restart LFO (same)
 //              ----xx-- LFO #2 waveform
 //              ------xx LFO waveform
 //
@@ -88,10 +89,10 @@ namespace ymfm
 //        28-2F -xxxxxxx Key code
 //        30-37 xxxxxx-- Key fraction
 //              -------x Mono? mode
-//        38-3F 0xxx---- LFO PM sensitivity
-//              -----0xx LFO AM shift
-//              1xxx---- LFO #2 PM sensitivity
-//              -----1xx LFO #2 AM shift
+//        38-3F x------- PM comes from LFO (0) or LFO #2 (1)
+//              -xxx---- PM sensitivity
+//              -----x-- AM comes from LFO (0) or LFO #2 (1)
+//              ------xx AM shift
 //
 //     Per-operator registers (channel in address bits 0-2, operator in bits 3-4)
 //        40-5F 0xxx---- Detune value (0-7)
@@ -126,8 +127,6 @@ namespace ymfm
 //      160-17F xx------ Envelope generator shift (0-3)
 //              ----x--- Reverb start
 //              -----xxx Reverb rate (0-7)
-//      180-187 -xxx---- LFO #2 PM sensitivity
-//              ---- xxx LFO #2 AM shift
 //          188 -xxxxxxx LFO #2 PM depth
 //          189 -xxxxxxx LFO PM depth
 //
@@ -210,8 +209,9 @@ public:
 	// system-wide registers
 	uint32_t test() const                            { return byte(0x09, 0, 8); }
 	uint32_t phase_reset() const                     { return bitfield(test(), 3); }
+	uint32_t lfo_reset() const                       { return bitfield(test(), 1); }
 	uint32_t noise_frequency() const                 { return byte(0x0f, 0, 5); }
-	uint32_t noise_enable() const                    { return byte(0x0f, 7, 1); }
+	uint32_t noise_enable() const                    { return 0; } // no noise channel, unlike the OPM
 	uint32_t timer_a_value() const                   { return word(0x10, 0, 8, 0x11, 0, 2); }
 	uint32_t timer_b_value() const                   { return byte(0x12, 0, 8); }
 	uint32_t timer_b_prescale() const                { return 32; }
@@ -222,6 +222,7 @@ public:
 	uint32_t enable_timer_a() const                  { return byte(0x14, 2, 1); }
 	uint32_t load_timer_b() const                    { return byte(0x14, 1, 1); }
 	uint32_t load_timer_a() const                    { return byte(0x14, 0, 1); }
+	uint32_t extended_mode() const                   { return byte(0x15, 0, 1); }
 	uint32_t eg_interrupt_select() const             { return byte(0x15, 0, 2); }
 	uint32_t extended_release() const                { return byte(0x15, 0, 1); }
 	uint32_t lfo2_pm_depth() const                   { return byte(0x188, 0, 7); } // fake
@@ -231,8 +232,6 @@ public:
 	uint32_t lfo_am_depth() const                    { return byte(0x19, 0, 7); }
 	uint32_t lfo_pm_depth() const                    { return byte(0x189, 0, 7); } // fake
 	uint32_t output_bits() const                     { return byte(0x1b, 6, 2); }
-	uint32_t lfo2_sync() const                       { return byte(0x1b, 5, 1); }
-	uint32_t lfo_sync() const                        { return byte(0x1b, 4, 1); }
 	uint32_t lfo2_waveform() const                   { return byte(0x1b, 2, 2); }
 	uint32_t lfo_waveform() const                    { return byte(0x1b, 0, 2); }
 
@@ -251,8 +250,9 @@ public:
 	uint32_t ch_block_freq(uint32_t choffs) const    { return (ch_key_code(choffs) << 6) | byte(0x30, 2, 6, choffs); }
 	uint32_t ch_lfo_pm_sens(uint32_t choffs) const   { return byte(0x38, 4, 3, choffs); }
 	uint32_t ch_lfo_am_sens(uint32_t choffs) const   { return byte(0x38, 0, 2, choffs); }
-	uint32_t ch_lfo2_pm_sens(uint32_t choffs) const  { return byte(0x180, 4, 3, choffs); } // fake
-	uint32_t ch_lfo2_am_sens(uint32_t choffs) const  { return byte(0x180, 0, 2, choffs); } // fake
+	uint32_t ch_lfo_pm_select(uint32_t choffs) const { return byte(0x38, 7, 1, choffs); }
+	uint32_t ch_lfo_am_select(uint32_t choffs) const { return byte(0x38, 2, 1, choffs); }
+	uint32_t ch_lfo_pm_depth(uint32_t choffs) const  { return ch_lfo_pm_select(choffs) ? lfo2_pm_depth() : lfo_pm_depth(); }
 
 	// per-operator registers
 	uint32_t op_detune(uint32_t opoffs) const        { return byte(0x40, 4, 3, opoffs); }
