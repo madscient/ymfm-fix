@@ -1,12 +1,25 @@
 // The two LFOs of the YM2414, its noise and bit 0 of $15: ymfm against YM2414-LLE and
 // against what was read from recordings of a real YM2414.
 //
-// usage: opz_lfo_cmp [-v] [wave] [pitch] [select] [sync] [noise] [mode]     all by default
+// usage: opz_lfo_cmp [-v] [wave] [random] [pitch] [keycode] [gap] [select] [sync] [noise] [mode]
+//   (all by default)
 //   wave:   AM and PM at each of the 256 steps of a cycle, for both LFOs, the three fixed
 //           waveforms and two depths, against YM2414-LLE. The AM of a square wave changes one
 //           step late there, which is not counted
+//   random: how AM and PM go together in the noise waveform: the noise is a position in the
+//           sawtooth, so each value of AM leaves only the PM of that position. Both chips are
+//           held to this rule; on a real YM2414 level and pitch correlate by -0.5, as they do
+//           under it
 //   pitch:  the phase increment at each step of a sawtooth, for both LFOs and every PM
 //           sensitivity, against YM2414-LLE
+//   keycode: 32 operators with random settings (key code, fraction, both detunes, multiple,
+//           PM sensitivity and depth, LFO, waveform) at each step of a cycle, against
+//           YM2414-LLE: the phase increment, and the keycode that the envelope rates are made
+//           with, on key codes that have a note. A fourth of the operators has a fixed
+//           frequency, where only the keycode is compared
+//   gap:    the same with the key codes 3, 7, 11 and 15 of each octave, which have none. Where
+//           the sum ends on such a code, YM2414-LLE has a low frequency from the fraction
+//           alone; ymfm has 0. There, the increments may be apart by that much
 //   select: what $38 does, judged by the real chip: bits 6-4 and 1-0 are one pair of
 //           sensitivities, bit 7 picks the LFO for PM and bit 2 the one for AM, whatever was
 //           written before. YM2414-LLE takes bit 2 from the channel before, so it is no judge
@@ -23,12 +36,15 @@
 // not change within a sample. A step of the LFO takes 16 samples in the sections that go through
 // a cycle; YM2414-LLE is read in the middle of each, and ymfm's counter is set to the step.
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <random>
 #include <string>
+#include <utility>
 #include <vector>
 extern "C" {
 #include "opz_lle.h"
@@ -60,6 +76,7 @@ struct side
 struct lle_side : side
 {
 	ym2414_t *c = static_cast<ym2414_t *>(calloc(1, sizeof(ym2414_t)));
+	uint64_t count = 0;
 	lle_side()
 	{
 		c->input.n_cs = c->input.n_wr = c->input.n_rd = 1;
@@ -74,6 +91,7 @@ struct lle_side : side
 		{
 			OPZLLE_Clock(c, 0);
 			OPZLLE_Clock(c, 1);
+			count++;
 		}
 	}
 	void run(int samples) override { cycles(64 * samples); }
@@ -94,10 +112,21 @@ struct lle_side : side
 	}
 	int raw_am(int lfo) { return lfo ? c->lfo2.am : c->lfo1.am; }
 	int am(int lfo) override { return raw_am(lfo) >> 4; }
+	// a sign and a magnitude; a negative value is the one's complement of the magnitude
 	int pm(int lfo)
 	{
 		int const v = lfo ? c->lfo2.pm_out : c->lfo1.pm_out;
-		return (v & 128) ? -(v & 127) : v;
+		return (v & 128) ? ~(v & 127) : v;
+	}
+	// pg_add and eg_rateks on each of the 64 cycles of a sample
+	void sample(uint32_t *step, int *rate)
+	{
+		for (int i = 0; i < 64; i++)
+		{
+			cycles(1);
+			step[count % 64] = uint32_t(c->pg_add[0]) & 0xfffff;
+			rate[count % 64] = c->eg_rateks;
+		}
 	}
 	uint32_t step() override
 	{
@@ -110,6 +139,10 @@ struct lle_side : side
 		return v;
 	}
 };
+
+// versions with current_lfo_pm() return the PM as above, and the ones before it as a plain number
+template<class R> static auto complements(R &r, int) -> decltype(r.current_lfo_pm(), true) { return true; }
+template<class R> static bool complements(R &, long) { return false; }
 
 struct ymfm_side : side
 {
@@ -130,6 +163,12 @@ struct ymfm_side : side
 	}
 	auto &regs() { return chip.m_fm.m_regs; }
 	int am(int lfo) override { return regs().m_lfo_am[lfo]; }
+	// this clocks the LFOs, and leaves the AM of the same moment in am()
+	int pm(int lfo)
+	{
+		int const v = int8_t(regs().clock_noise_and_lfo() >> (8 * lfo));
+		return (v < 0 && !complements(regs(), 0)) ? v - 1 : v;
+	}
 	uint32_t step() override
 	{
 		auto *op = chip.m_fm.debug_channel(0)->debug_operator(0);
@@ -208,11 +247,12 @@ static void wave()
 				cycle(l, lfo, form == 1, [&](int k)
 				{
 					y.place(lfo, k);
-					int const pm = int8_t(y.regs().clock_noise_and_lfo() >> (8 * lfo));
-					int const am = y.am(lfo);
+					int const pm = y.pm(lfo), am = y.am(lfo);
+					// a magnitude of 0 has lost its sign in the versions without current_lfo_pm()
+					bool const zero = l.pm(lfo) == -1 && pm == 0 && !complements(y.regs(), 0);
 					bool const edge = form == 1 && k == 128;
 					am_off += (am != l.am(lfo) && !edge);
-					pm_off += (pm != l.pm(lfo));
+					pm_off += (pm != l.pm(lfo) && !zero);
 					if (s_verbose && (am != l.am(lfo) || pm != l.pm(lfo)))
 						printf("    step %3d: AM %3d %3d, PM %4d %4d\n", k, l.am(lfo), am, l.pm(lfo), pm);
 					return 0;
@@ -249,6 +289,179 @@ static void pitch()
 			});
 			printf("  LFO %d, PM sensitivity %d: the increment differs at %3d of 255 steps, by up to %d  %s\n", lfo + 1, pms, off, worst, judge(off == 0));
 		}
+}
+
+// the number of pairs of AM and PM that no position of the sawtooth gives, at depth 127, and how
+// the level and the pitch correlate
+struct tie { int off = 0; double corr = 0; };
+static tie judge_pairs(std::vector<std::pair<int, int>> const &v)
+{
+	tie t;
+	double sa = 0, sp = 0, saa = 0, spp = 0, sap = 0;
+	for (auto const &x : v)
+	{
+		bool fits = false;
+		for (int n = 0; n < 256; n++)
+			fits |= (x.first == ((n ^ 255) * 127) >> 7 && x.second == ((n < 128) ? (n * 127) >> 7 : ~(((255 - n) * 127) >> 7)));
+		t.off += !fits;
+		double const a = -x.first, p = (x.second < 0) ? -(~x.second) : x.second;
+		sa += a, sp += p, saa += a * a, spp += p * p, sap += a * p;
+	}
+	double const n = double(v.size());
+	t.corr = (sap / n - sa / n * sp / n) / std::sqrt((saa / n - sa / n * sa / n) * (spp / n - sp / n * sp / n));
+	return t;
+}
+
+static void random_wave()
+{
+	for (int lfo = 0; lfo < 2; lfo++)
+	{
+		lle_side l;
+		ymfm_side y;
+		for (side *s : { static_cast<side *>(&l), static_cast<side *>(&y) })
+		{
+			s->write(0x15, 0x01);
+			set_lfo(*s, lfo, 3, 127, 127, 0xb0);
+			s->run(300);
+		}
+		std::vector<std::pair<int, int>> a, b;
+		// AM and PM change at different times in YM2414-LLE, so read them once they have been still
+		int last = -1, still = 0;
+		for (int i = 0; i < 128 * 600; i++)
+		{
+			l.run(1);
+			int const now = l.am(lfo) << 9 | (l.pm(lfo) & 511);
+			still = (now == last) ? still + 1 : 0;
+			last = now;
+			if (still == 40)
+				a.push_back({ l.am(lfo), l.pm(lfo) });
+		}
+		for (int i = 0; i < 1200; i++)
+		{
+			y.run(127);
+			int const pm = y.pm(lfo);
+			b.push_back({ y.am(lfo), pm });
+		}
+		tie const t = judge_pairs(a), u = judge_pairs(b);
+		printf("  LFO %d: pairs of AM and PM off the sawtooth: YM2414-LLE %d of %d, ymfm %d of %d; level and pitch correlate by %+.2f, %+.2f  %s\n", lfo + 1, t.off, int(a.size()), u.off, int(b.size()), t.corr, u.corr,
+			judge(t.off == 0 && u.off == 0 && a.size() > 500 && std::fabs(u.corr + .5) < .1));
+	}
+}
+
+// the cycle of the sample where each operator shows in pg_add and in eg_rateks
+static bool find_cycles(int *step_at, int *rate_at)
+{
+	lle_side l;
+	plain(l, 0x4a);
+	fill(l, 0xe0, 32, 0x01);
+	uint32_t step0[64], step1[64];
+	int rate0[64], rate1[64];
+	l.sample(step0, rate0);
+	for (int o = 0; o < 32; o++)
+	{
+		l.write(0x40 + o, 0x0f);
+		l.write(0xe0 + o, 0x0f);
+		l.sample(step1, rate1);
+		l.write(0x40 + o, 0x01);
+		l.write(0xe0 + o, 0x01);
+		int steps = 0, rates = 0;
+		for (int i = 0; i < 64; i++)
+		{
+			if (step1[i] != step0[i])
+				step_at[o] = i, steps++;
+			if (rate1[i] != rate0[i])
+				rate_at[o] = i, rates++;
+		}
+		if (steps != 2 || rates != 2)
+			return false;
+	}
+	return true;
+}
+
+static void random_settings(bool gap)
+{
+	int step_at[32], rate_at[32];
+	if (!find_cycles(step_at, rate_at))
+	{
+		printf("  the cycles of the operators were not found  %s\n", judge(false));
+		return;
+	}
+	std::mt19937 rng(gap ? 2 : 1);
+	auto pick = [&](int n) { return int(rng() % uint32_t(n)); };
+	long cases = 0, step_off = 0, rate_off = 0, in_gap = 0;
+	int worst = 0;
+	for (int round = 0; round < 18; round++)
+	{
+		lle_side l;
+		ymfm_side y;
+		int const form = (round / 2) % 3, pmd = (round % 4 == 3) ? 20 + pick(108) : 127, lfo = round & 1;
+		side *const both[2] = { &l, &y };
+		auto put = [&](int a, int d) { for (side *s : both) s->write(a, d); };
+		put(0x15, 0x01);
+		for (int c = 0; c < 8; c++)
+		{
+			put(0x28 + c, pick(8) << 4 | pick(4) << 2 | (gap ? 3 : pick(3)));
+			// bits 1 and 0 of $30 would move the key code
+			put(0x30 + c, pick(64) << 2);
+			put(0x38 + c, lfo << 7 | (1 + (c + round) % 7) << 4);
+		}
+		for (int o = 0; o < 32; o++)
+		{
+			put(0x40 + o, pick(8) << 4 | pick(16));
+			put(0x80 + o, pick(4) ? 0xdf : 0xff);
+			put(0xc0 + o, pick(4) << 6);
+			put(0xe0 + o, 0x01);
+		}
+		set_lfo(l, lfo, form, 127, pmd, 0xe0);
+		set_lfo(y, lfo, form, 127, pmd, 0x00);
+		// a square wave has no first step to wait for; its two halves are long enough
+		cycle(l, lfo, form == 1, [&](int k)
+		{
+			if (form == 1 && (k < 3 || (k > 125 && k < 131) || k > 252))
+				return 0;
+			y.place(lfo, k);
+			y.run(2);
+			uint32_t phase[32], ls[64];
+			int lr[64];
+			for (int o = 0; o < 32; o++)
+				phase[o] = y.chip.m_fm.debug_operator(o)->m_phase;
+			y.run(1);
+			l.sample(ls, lr);
+			for (int o = 0; o < 32; o++)
+			{
+				auto *op = y.chip.m_fm.debug_operator(o);
+				uint32_t const a = ls[step_at[o]], b = (op->m_phase - phase[o]) & 0xfffff;
+				int const kl = lr[rate_at[o]] - 6, ky = op->m_cache.eg_rate[ymfm::EG_RELEASE] - 6;
+				int d = int(b - a) & 0xfffff;
+				if (d >= 0x80000)
+					d -= 0x100000;
+				bool const fixed = y.regs().op_fix_mode(o) != 0;
+				int const mul = y.regs().op_multiple(o);
+				// in a gap ymfm has the detune alone
+				uint32_t const alone = uint32_t(op->m_cache.detune) & 0x1ffff;
+				bool const lost = gap && !fixed && b == ((mul ? alone * mul : alone >> 1) & 0xfffff);
+				in_gap += lost;
+				cases++;
+				auto from = [&](int fnum)
+				{
+					uint32_t const f = uint32_t(((fnum << (kl >> 2)) >> 2) + op->m_cache.detune) & 0x1ffff;
+					return (mul ? f * mul : f >> 1) & 0xfffff;
+				};
+				bool bad = !fixed && d != 0;
+				for (int n = 0; lost && n < 22; n++)
+					bad &= (a != from(n));
+				step_off += bad;
+				rate_off += (kl != ky);
+				if (bad && abs(d) > abs(worst))
+					worst = d;
+				if (s_verbose && (bad || kl != ky))
+					printf("    round %d step %3d op %02X KC and KF %04X PMS %d DT2 %d DT1 %d MUL %d fixed %d: increment %u, %u; keycode %d, %d\n", round, k, o, op->m_cache.block_freq,
+						y.regs().ch_lfo_pm_sens(o & 7), y.regs().op_detune2(o), y.regs().op_detune(o), mul, fixed, a, b, kl, ky);
+			}
+			return 1;
+		});
+	}
+	printf("  %ld cases (%ld end without a note), the increment differs in %ld, by up to %d, the keycode in %ld  %s\n", cases, in_gap, step_off, worst, rate_off, judge(step_off + rate_off == 0 && (in_gap != 0) == gap));
 }
 
 static void select()
@@ -449,7 +662,7 @@ static void mode()
 int main(int argc, char **argv)
 {
 	static const struct { const char *name; void (*run)(); } SECTIONS[] =
-		{ { "wave", wave }, { "pitch", pitch }, { "select", select }, { "sync", sync }, { "noise", noise }, { "mode", mode } };
+		{ { "wave", wave }, { "random", random_wave }, { "pitch", pitch }, { "keycode", [] { random_settings(false); } }, { "gap", [] { random_settings(true); } }, { "select", select }, { "sync", sync }, { "noise", noise }, { "mode", mode } };
 	bool any = false;
 	for (int i = 1; i < argc; i++)
 		if (!strcmp(argv[i], "-v"))
