@@ -527,8 +527,9 @@ bool fm_operator<RegisterType>::prepare()
 	if ((RegisterType::EG_BYPASS_QUIET && m_regs.eg_bypass()) || m_regs.eg_level_reset())
 		return true;
 
-	// we're active until we're quiet after the release
-	return (m_env_state != (RegisterType::EG_HAS_REVERB ? EG_REVERB : EG_RELEASE) || m_env_attenuation < EG_QUIET);
+	// we're active until we're quiet after the release; with an envelope shift
+	// that is never, as the shift applies to the lowest level as well
+	return (m_env_state != (RegisterType::EG_HAS_REVERB ? EG_REVERB : EG_RELEASE) || uint32_t(m_env_attenuation >> m_cache.eg_shift) < EG_QUIET);
 }
 
 
@@ -590,7 +591,7 @@ int32_t fm_operator<RegisterType>::compute_volume(uint32_t phase, uint32_t am_of
 	// the full sin wave
 
 	// early out if the envelope is effectively off
-	if (m_env_attenuation > EG_QUIET && !(RegisterType::EG_BYPASS_QUIET && m_regs.eg_bypass()))
+	if (uint32_t(m_env_attenuation >> m_cache.eg_shift) > EG_QUIET && !(RegisterType::EG_BYPASS_QUIET && m_regs.eg_bypass()))
 		return 0;
 
 	// get the absolute value of the sin, as attenuation, as a 4.8 fixed point value

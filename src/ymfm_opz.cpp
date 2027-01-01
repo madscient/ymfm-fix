@@ -67,7 +67,9 @@
 // produces a sort of faux reverb effect.
 //
 // The envelope generator also supports a 2-bit shift value, which can be
-// used to reduce the effect of the envelope attenuation.
+// used to reduce the effect of the envelope attenuation. It divides the
+// lowest level as well, so an operator with a shift of 1 to 3 does not go
+// silent after a key off; it stays at -48, -24 or -12dB.
 //
 // Two volumes, in $1C and $1E, add to the attenuation of every operator that
 // has a sensitivity for them. Each channel takes one of the two. They move
@@ -525,8 +527,10 @@ void opz_registers::cache_operator_data(uint32_t choffs, uint32_t opoffs, opdata
 	cache.eg_sustain |= (cache.eg_sustain + 1) & 0x10;
 	cache.eg_sustain <<= 5;
 
-	// set the envelope shift; TX81Z manual says operator 1 shift is fixed at "off"
-	cache.eg_shift = ((opoffs & 0x18) == 0) ? 0 : op_eg_shift(opoffs);
+	// set the envelope shift; the TX81Z keeps it off for its operator 1, which is
+	// the one at $D8-$DF here, but the chip has it for all four (YM2414-LLE, and
+	// a real YM2414 for that one)
+	cache.eg_shift = op_eg_shift(opoffs);
 }
 
 
