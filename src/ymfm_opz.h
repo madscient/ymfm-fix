@@ -63,6 +63,7 @@ namespace ymfm
 //              -----x-- Enable timer A
 //              ------x- Load timer B
 //              -------x Load timer A
+//           15 -------x Take the registers and bits that the YM2151 does not have
 //           16 xxxxxxxx LFO #2 frequency
 //           17 0xxxxxxx AM LFO #2 depth
 //              1xxxxxxx PM LFO #2 depth
@@ -208,6 +209,7 @@ public:
 	uint32_t enable_timer_a() const                  { return byte(0x14, 2, 1); }
 	uint32_t load_timer_b() const                    { return byte(0x14, 1, 1); }
 	uint32_t load_timer_a() const                    { return byte(0x14, 0, 1); }
+	uint32_t extended_mode() const                   { return byte(0x15, 0, 1); }
 	uint32_t lfo2_pm_depth() const                   { return byte(0x188, 0, 7); } // fake
 	uint32_t lfo2_rate() const                       { return byte(0x16, 0, 8); }
 	uint32_t lfo2_am_depth() const                   { return byte(0x17, 0, 7); }

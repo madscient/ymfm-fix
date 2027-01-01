@@ -213,12 +213,42 @@ void opz_registers::operator_map(operator_mapping &dest) const
 
 
 //-------------------------------------------------
+//  extended_bits - return the bits of a register
+//  that the YM2151 does not have; they are only
+//  taken while bit 0 of $15 is set (YM2414-LLE,
+//  and for $40-$5F, $80-$9F and $C0-$DF a real
+//  YM2414); the TX81Z sets it at power on
+//-------------------------------------------------
+
+static uint8_t extended_bits(uint32_t index)
+{
+	if (index >= 0x40)
+	{
+		static const uint8_t s_operator_bits[6] = { 0x80, 0x00, 0x20, 0x60, 0x20, 0x00 };
+		return s_operator_bits[(index >> 5) - 2];
+	}
+	if (index >= 0x38)
+		return 0x8c;
+	if (index == 0x16 || index == 0x17)
+		return 0xff;
+	return (index == 0x1b) ? 0x3c : 0x00;
+}
+
+
+//-------------------------------------------------
 //  write - handle writes to the register array
 //-------------------------------------------------
 
 bool opz_registers::write(uint16_t index, uint8_t data, uint32_t &channel, uint32_t &opmask)
 {
 	assert(index < REGISTERS);
+
+	// bits that are not taken keep their values
+	if (extended_mode() == 0)
+	{
+		uint8_t keep = extended_bits(index);
+		data = (data & ~keep) | (m_regdata[index] & keep);
+	}
 
 	// special mappings:
 	//   0x16 -> 0x188 if bit 7 is set
@@ -284,6 +314,7 @@ bool opz_registers::write(uint16_t index, uint8_t data, uint32_t &channel, uint3
 	// the sync bits restart the LFOs once, when they are written
 	if (index == 0x1b)
 	{
+		m_regdata[0x1b] = data & 0xcf;
 		if (bitfield(data, 4) != 0)
 			m_lfo_counter[0] = 0;
 		if (bitfield(data, 5) != 0)
