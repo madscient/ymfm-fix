@@ -69,6 +69,10 @@
 // The envelope generator also supports a 2-bit shift value, which can be
 // used to reduce the effect of the envelope attenuation.
 //
+// Two volumes, in $1C and $1E, add to the attenuation of every operator that
+// has a sensitivity for them. Each channel takes one of the two. They move
+// to a new value in small steps.
+//
 // OPZ supports a "fixed frequency" mode for each operator, with a 3-bit
 // range and 4-bit frequency value, plus a 1-bit enable. Not sure how that
 // works at all, so it's not implemented.
@@ -99,7 +103,9 @@ opz_registers::opz_registers() :
 	m_noise_counter(0),
 	m_noise_state(0),
 	m_noise_lfo(0),
-	m_lfo_am{ 0, 0 }
+	m_lfo_am{ 0, 0 },
+	m_volume{ 0, 0 },
+	m_volume_counter(0)
 {
 	// create the waveforms
 	for (uint32_t index = 0; index < WAVEFORM_LENGTH; index++)
@@ -159,6 +165,8 @@ void opz_registers::reset()
 	std::fill_n(&m_total_level[0], OPERATORS, 0);
 	std::fill_n(&m_regdata[0], REGISTERS, 0);
 	std::fill_n(&m_phase_substep[0], OPERATORS, 0);
+	m_volume[0] = m_volume[1] = 0;
+	m_volume_counter = 0;
 }
 
 
@@ -212,6 +220,9 @@ void opz_registers::save_restore(ymfm_saved_state &state)
 
 	// the noise waveform is filled in as the LFO runs
 	state.save_restore(m_lfo_waveform[3]);
+
+	state.save_restore(m_volume);
+	state.save_restore(m_volume_counter);
 }
 
 
@@ -261,7 +272,7 @@ static uint8_t extended_bits(uint32_t index)
 	}
 	if (index >= 0x38)
 		return 0x8c;
-	if (index == 0x16 || index == 0x17)
+	if (index == 0x16 || index == 0x17 || index == 0x1c || index == 0x1e)
 		return 0xff;
 	return (index == 0x1b) ? 0x3c : 0x00;
 }
@@ -342,6 +353,8 @@ bool opz_registers::write(uint16_t index, uint8_t data, uint32_t &channel, uint3
 
 int32_t opz_registers::clock_noise_and_lfo()
 {
+	clock_volumes();
+
 	// base noise frequency is measured at 2x 1/2 FM frequency; this
 	// means each tick counts as two steps against the noise counter
 	uint32_t freq = noise_frequency();
@@ -391,6 +404,37 @@ int32_t opz_registers::clock_noise_and_lfo()
 	m_lfo_am[1] = ((m_lfo_waveform[lfo2_waveform()][lfo1] & 0xff) * lfo2_am_depth()) >> 7;
 
 	return current_lfo_pm();
+}
+
+
+//-------------------------------------------------
+//  clock_volumes - move the two volumes one step
+//  towards their registers, on the samples that
+//  do; the steps and their pace are those of
+//  nukeykt's YM2414-LLE, and a real YM2414 gets
+//  to the same levels at the same times
+//-------------------------------------------------
+
+void opz_registers::clock_volumes()
+{
+	m_volume_counter++;
+
+	// a step is 1/8 of a register step, on 3 of 4 samples
+	bool fast = bitfield(m_volume_counter, 0, 2) != 0;
+
+	// with the slow bit set, one that lowers the attenuation is on 1 of 4, and
+	// one that raises it on 5 of 256: 4 of them 64 apart, and 1 in between
+	bool slow_down = bitfield(m_volume_counter, 0, 2) == 3;
+	bool slow_up = bitfield(m_volume_counter, 0, 5) == 31 && (bitfield(m_volume_counter, 5) != 0 || bitfield(m_volume_counter, 6, 2) == 3);
+
+	for (uint32_t which = 0; which < 2; which++)
+	{
+		uint32_t target = volume_target(which) << 3;
+		if (m_volume[which] < target)
+			m_volume[which] += (volume_slow(which) ? slow_up : fast) ? 1 : 0;
+		else if (m_volume[which] > target)
+			m_volume[which] -= (volume_slow(which) ? slow_down : fast) ? 1 : 0;
+	}
 }
 
 
