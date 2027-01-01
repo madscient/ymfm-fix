@@ -636,9 +636,11 @@ void ym2151::generate(output_data *output, uint32_t numsamples)
 		// update the FM content; OPM is full 14-bit with no intermediate clipping
 		m_fm.output(output->clear(), 0, 32767, fm_engine::ALL_CHANNELS);
 
-		// YM2151 uses an external DAC (YM3012) with mantissa/exponent format
-		// convert to 10.3 floating point value and back to simulate truncation
-		output->roundtrip_fp();
+		// the sum of the operators has 18 bits and goes around if it is bigger
+		// (a real YM2151); YM2151 uses an external DAC (YM3012) with
+		// mantissa/exponent format; convert to 10.3 floating point value and
+		// back to simulate the clamping to 16 bits and the truncation
+		output->wrap(18).roundtrip_fp();
 	}
 }
 
@@ -783,9 +785,9 @@ void ym2164::generate(output_data *output, uint32_t numsamples)
 		// update the FM content; full 14-bit with no intermediate clipping, as on OPM
 		m_fm.output(output->clear(), 0, 32767, fm_engine::ALL_CHANNELS);
 
-		// the output has the same mantissa/exponent format as the YM2151's;
-		// convert to 10.3 floating point value and back to simulate truncation
-		output->roundtrip_fp();
+		// the sum goes around at 18 bits (a real YM2164), and the output has the
+		// same mantissa/exponent format, both as on the YM2151
+		output->wrap(18).roundtrip_fp();
 	}
 }
 
