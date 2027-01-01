@@ -525,7 +525,7 @@ void opz_registers::cache_operator_data(uint32_t choffs, uint32_t opoffs, opdata
 	// 4-bit sustain level, but 15 means 31 so effectively 5 bits
 	cache.eg_sustain = op_sustain_level(opoffs);
 	cache.eg_sustain |= (cache.eg_sustain + 1) & 0x10;
-	cache.eg_sustain <<= 5;
+	cache.eg_sustain <<= 1;
 
 	// set the envelope shift; the TX81Z keeps it off for its operator 1, which is
 	// the one at $D8-$DF here, but the chip has it for all four (YM2414-LLE, and
