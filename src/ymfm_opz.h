@@ -79,6 +79,10 @@ namespace ymfm
 //              ---x---- Restart LFO (same)
 //              ----xx-- LFO #2 waveform
 //              ------xx LFO waveform
+//           1C x------- Move volume #2 slowly
+//              -xxxxxxx Volume #2 (an attenuation)
+//           1E x------- Move volume #1 slowly
+//              -xxxxxxx Volume #1 (an attenuation)
 //
 //     Per-channel registers (channel in address bits 0-2)
 //        00-07 xxxxxxxx Total level ramp speed
@@ -91,6 +95,7 @@ namespace ymfm
 //              -------x Mono? mode
 //        38-3F x------- PM comes from LFO (0) or LFO #2 (1)
 //              -xxx---- PM sensitivity
+//              ----x--- Use volume #1 (0) or volume #2 (1)
 //              -----x-- AM comes from LFO (0) or LFO #2 (1)
 //              ------xx AM shift
 //
@@ -107,6 +112,7 @@ namespace ymfm
 //              --x----- Fix frequency mode
 //              ---xxxxx Attack rate (0-31)
 //        A0-BF x------- LFO AM enable
+//              -xx----- Volume sensitivity (0-3)
 //              ---xxxxx Decay rate (0-31)
 //        C0-DF xx0----- Detune 2 value (0-3)
 //              --0xxxxx Sustain rate (0-31)
@@ -200,6 +206,13 @@ public:
 	// return the current noise state, gated by the noise clock
 	uint32_t noise_state() const { return m_noise_state; }
 
+	// return the attenuation that an operator gets from the volume of its channel
+	uint32_t op_volume_offset(uint32_t choffs, uint32_t opoffs) const
+	{
+		uint32_t sens = op_volume_sens(opoffs);
+		return (sens == 0) ? 0 : m_volume[ch_volume_select(choffs)] >> (5 - sens);
+	}
+
 	// caching helpers
 	void cache_operator_data(uint32_t choffs, uint32_t opoffs, opdata_cache &cache);
 
@@ -238,6 +251,8 @@ public:
 	uint32_t output_bits() const                     { return byte(0x1b, 6, 2); }
 	uint32_t lfo2_waveform() const                   { return byte(0x1b, 2, 2); }
 	uint32_t lfo_waveform() const                    { return byte(0x1b, 0, 2); }
+	uint32_t volume_slow(uint32_t which) const       { return byte(0x1e - 2 * which, 7, 1); }
+	uint32_t volume_target(uint32_t which) const     { return byte(0x1e - 2 * which, 0, 7); }
 
 	// per-channel registers
 	uint32_t ch_ramp_speed(uint32_t choffs) const    { return byte(0x00, 0, 8, choffs); }
@@ -256,6 +271,7 @@ public:
 	uint32_t ch_lfo_am_sens(uint32_t choffs) const   { return byte(0x38, 0, 2, choffs); }
 	uint32_t ch_lfo_pm_select(uint32_t choffs) const { return byte(0x38, 7, 1, choffs); }
 	uint32_t ch_lfo_am_select(uint32_t choffs) const { return byte(0x38, 2, 1, choffs); }
+	uint32_t ch_volume_select(uint32_t choffs) const { return byte(0x38, 3, 1, choffs); }
 	uint32_t ch_lfo_pm_depth(uint32_t choffs) const  { return ch_lfo_pm_select(choffs) ? lfo2_pm_depth() : lfo_pm_depth(); }
 
 	// per-operator registers
@@ -273,6 +289,7 @@ public:
 	uint32_t op_fix_mode(uint32_t opoffs) const      { return byte(0x80, 5, 1, opoffs); }
 	uint32_t op_attack_rate(uint32_t opoffs) const   { return byte(0x80, 0, 5, opoffs); }
 	uint32_t op_lfo_am_enable(uint32_t opoffs) const { return byte(0xa0, 7, 1, opoffs); }
+	uint32_t op_volume_sens(uint32_t opoffs) const   { return byte(0xa0, 5, 2, opoffs); }
 	uint32_t op_decay_rate(uint32_t opoffs) const    { return byte(0xa0, 0, 5, opoffs); }
 	uint32_t op_detune2(uint32_t opoffs) const       { return byte(0xc0, 6, 2, opoffs); }
 	uint32_t op_sustain_rate(uint32_t opoffs) const  { return byte(0xc0, 0, 5, opoffs); }
@@ -301,6 +318,9 @@ protected:
 	// return non-zero if the channel goes to both outputs
 	uint32_t ch_output_both(uint32_t choffs) const   { return byte(0x0a, 2, 1) & byte(0x30, 0, 1, choffs); }
 
+	// move the two volumes towards their registers
+	void clock_volumes();
+
 	// return the key code of the channel, moved by bits 1-0 of $30-$37
 	uint32_t ch_key_code(uint32_t choffs) const;
 
@@ -316,6 +336,8 @@ protected:
 	int16_t m_lfo_waveform[4][LFO_WAVEFORM_LENGTH]; // LFO waveforms; AM in low 8, PM in upper 8
 	uint16_t m_waveform[WAVEFORMS][WAVEFORM_LENGTH]; // waveforms
 	uint16_t m_total_level[OPERATORS];    // where the ramps of the total levels have got to (7.3 format)
+	uint16_t m_volume[2];                 // where the two volumes have got to (7.3 format)
+	uint8_t m_volume_counter;             // counts samples, to tell when the volumes take a step
 };
 
 

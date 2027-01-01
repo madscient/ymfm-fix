@@ -174,6 +174,7 @@ public:
 	uint32_t op_total_level(uint32_t) const          { return 0; } // all but the OPLL
 	uint32_t op_ramp_level(uint32_t) const           { return 0; } // OPP/OPZ only
 	void set_op_ramp_level(uint32_t, uint32_t)       { }           // OPP/OPZ only
+	uint32_t op_volume_offset(uint32_t, uint32_t) const { return 0; } // OPZ only
 
 protected:
 	// helper to encode four operator numbers into a 32-bit value in the

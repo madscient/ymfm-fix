@@ -926,6 +926,9 @@ uint32_t fm_operator<RegisterType>::envelope_attenuation(uint32_t am_offset) con
 	// add in total level and KSL from the cache
 	result += m_cache.total_level;
 
+	// add in the volume that moves by itself, if any
+	result += m_regs.op_volume_offset(m_choffs, m_opoffs);
+
 	// clamp to max, apply shift, and return
 	return std::min<uint32_t>(result, EG_MAX);
 }
