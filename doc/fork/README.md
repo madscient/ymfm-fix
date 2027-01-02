@@ -124,6 +124,7 @@ git merge upstream/main
   https://github.com/madscient/NukedEngine/blob/3fe18ad/docs/CHANGELOG.md
 - YM2164 と YM2151 の違い（MSX Assembly Page） http://map.grauw.nl/resources/sound/yamaha_ym2164.php
 - YM2420 のレジスタの表（「YM2420の解析結果」） https://madscient.hatenablog.jp/entry/2013/07/10/032236
+- MAME 0.226 の `src/devices/sound/` の `ym2151.cpp`・`fm.cpp`・`fm2612.cpp`（GPL-2.0+）。ymfm に替わる前のコードで、オペレータの間の 1 標本の遅れ（`plan.md` §1.12 の Q8）を読むのに使った
 - YM2420 の配置と、emu2413 への対応の説明 https://github.com/digital-sound-antiques/emu2413/pull/23
 
 実チップの試験の道具と手順は [madscient/FMEngineTest](https://github.com/madscient/FMEngineTest) の `dev/hwtest/`。
